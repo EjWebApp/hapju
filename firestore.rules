@@ -1,0 +1,20 @@
+rules_version = '2';
+// countin: 사용자마다 자기 데이터(users/{uid} 와 그 아래 scores)만 읽고 쓸 수 있음
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      match /scores/{vid} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.b64 is string
+          && request.resource.data.b64.size() <= 1000000;
+      }
+    }
+    // 그 밖의 경로는 모두 막음
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

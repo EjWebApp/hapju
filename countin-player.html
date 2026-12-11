@@ -223,6 +223,16 @@
   .foot input { display: none; }
   .foot .sep { color: var(--line2); }
   .foot .grow { flex: 1; }
+  /* 계정 / 클라우드 동기화 */
+  .acct { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 6px 6px 10px; min-height: 36px; }
+  .acct[hidden], .acct button[hidden] { display: none; }
+  .acct .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acct .t b { color: var(--text2); font-weight: 600; }
+  .acct button { background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; padding: 4px 10px; font-size: 12px; color: var(--text2); white-space: nowrap; }
+  .acct .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line2); flex: none; }
+  .acct .dot[data-s=ok] { background: #2e9e5b; }
+  .acct .dot[data-s=saving] { background: #d9a400; }
+  .acct .dot[data-s=error] { background: var(--danger); }
   #log {
     display: none; background: var(--bg); border-radius: 6px; padding: 10px; margin: 0;
     font-family: var(--mono); font-size: 11px; color: var(--dim); line-height: 1.7; max-height: 140px; overflow: auto; white-space: pre-wrap;
@@ -232,6 +242,35 @@
   .keys { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 6px; font-family: var(--mono); font-size: 11px; }
   kbd { border: 1px solid var(--line2); border-radius: 3px; padding: 1px 6px; color: var(--text2); font: inherit; }
 
+  /* ---------- 악보: 노래에 맞춰 한 마디씩 ---------- */
+  :root { --sh: clamp(150px, 24svh, 280px); --sx: 0px; }
+  body.has-score { --sx: calc(var(--sh) + 12px); }
+  .score {
+    display: none; flex-direction: column; gap: 6px; height: var(--sh); padding: 8px 12px 10px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  }
+  body.has-score .score { display: flex; }
+  .score-bar { display: flex; align-items: center; gap: 12px; min-height: 26px; }
+  .score-bar b { font-family: var(--mono); font-size: 15px; font-weight: 600; color: var(--text); min-width: 5.5em; font-variant-numeric: tabular-nums; }
+  .score-bar .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dim); }
+  .score-bar button { background: var(--soft); border: 1px solid var(--line2); border-radius: 6px; padding: 3px 10px; font-size: 12px; color: var(--text2); white-space: nowrap; }
+  .bdots { display: flex; gap: 5px; }
+  .bdots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line2); }
+  .bdots i.on { background: var(--accent); }
+  .bdots i.on:first-child { background: var(--one); }
+  .sheet { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .5fr); gap: 12px; }
+  .sheet > div { position: relative; min-height: 0; }
+  .sheet svg { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+  .sheet .next { opacity: .35; border-left: 1px dashed var(--line2); }
+  .sheet .next::before { content: "NEXT"; position: absolute; top: 0; left: 8px; font: 10px var(--mono); letter-spacing: .16em; color: var(--text); }
+  .sheet .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 13px; text-align: center; }
+  #sheetBtn[aria-pressed=false] { color: var(--dim); }
+  .filerow { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .filerow label, .filerow button { background: var(--soft); border: 1px solid var(--line2); border-radius: 6px; padding: 7px 10px; font-size: 12px; color: var(--text2); white-space: nowrap; cursor: pointer; }
+  .filerow input { display: none; }
+  .filerow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dim); }
+  @media (max-width: 600px) { .score-bar .fname { display: none; } .sheet { grid-template-columns: minmax(0, 1fr) minmax(0, .4fr); } }
+
   /* ---------- 노트북/PC: 한 화면에 맞추기 ---------- */
   @media (min-width: 1000px) {
     body { height: 100svh; overflow: hidden; }
@@ -240,7 +279,7 @@
     .left { flex: 1 1 auto; }
     .right { flex: 0 0 380px; overflow-y: auto; padding-right: 4px; }
     /* 영상 외 요소 높이(--chrome)만큼 빼고 남는 높이에 맞춰 16:9 너비 계산 */
-    .stage { --chrome: 350px; width: min(100%, calc((100svh - var(--chrome)) * 16 / 9)); min-width: 320px; }
+    .stage { --chrome: 350px; width: min(100%, calc((100svh - var(--chrome) - var(--sx)) * 16 / 9)); min-width: 320px; }
   }
   @media (min-width: 1000px) and (max-height: 820px) {
     :root { --led-h: 34px; --btn-h: 50px; }
@@ -260,7 +299,7 @@
 
   /* ---------- 태블릿/모바일 ---------- */
   @media (max-width: 999px) {
-    .stage { width: min(100%, calc((100svh - 260px) * 16 / 9)); min-width: min(100%, 280px); }
+    .stage { width: min(100%, calc((100svh - 260px - var(--sx)) * 16 / 9)); min-width: min(100%, 280px); }
   }
   @media (max-width: 600px) {
     :root { --led-h: 36px; --btn-h: 52px; }
@@ -310,6 +349,17 @@
         <div class="overlay" id="overlay"><span id="count">1</span></div>
       </div>
 
+      <div class="score" id="scoreBox" aria-label="현재 마디 악보">
+        <div class="score-bar">
+          <b id="barNo">–</b>
+          <span class="bdots" id="barBeats"></span>
+          <span class="fname" id="scoreTitle"></span>
+          <button type="button" id="barPrev" title="악보가 노래보다 앞서 갈 때 (시작 마디 −1)">◀ 한 마디</button>
+          <button type="button" id="barNext" title="악보가 노래보다 늦을 때 (시작 마디 +1)">한 마디 ▶</button>
+        </div>
+        <div class="sheet"><div id="sheetCur"></div><div class="next" id="sheetNext"></div></div>
+      </div>
+
       <div class="now" id="now"></div>
       <div class="beats" id="beats"></div>
 
@@ -318,6 +368,7 @@
         <button id="pause" disabled><span class="pz"></span>일시정지</button>
         <button id="rewind" disabled>시작 위치로 <span class="key">R</span></button>
         <button id="scoreBtn" type="button"><span class="doc"></span>악보보기</button>
+        <button id="sheetBtn" type="button" style="display:none" aria-pressed="true">🎼 마디 악보</button>
         <button id="unmuteBtn" style="display:none">🔊 소리 켜기</button>
       </div>
       <div id="status" role="status" aria-live="polite"></div>
@@ -364,10 +415,28 @@
           <label class="cap" for="scoreUrl">Score · 악보 링크 (곡마다 저장)</label>
           <input type="text" class="field" id="scoreUrl" placeholder="https://… 악보 이미지/PDF/페이지" inputmode="url" autocomplete="off" spellcheck="false" style="margin-top:6px">
         </div>
+        <div>
+          <div class="cap">Sheet · 악보 파일 (MusicXML) → 한 마디씩</div>
+          <div class="filerow">
+            <label>파일 선택<input type="file" id="scoreFile" accept=".musicxml,.xml,.mxl"></label>
+            <span id="scoreFileName">없음 · .musicxml / .xml / .mxl</span>
+            <button type="button" id="scoreFileDel" disabled>빼기</button>
+          </div>
+        </div>
+        <div>
+          <label class="cap" for="bar">Bar · 시작 위치의 마디 번호</label>
+          <input type="number" class="field" id="bar" min="0" max="9999" step="1" value="1" style="margin-top:6px">
+        </div>
       </section>
 
       <section class="card" aria-label="내 노래">
         <div class="lib-h"><h2>내 노래</h2><span class="cap" id="setCount">Setlist · 0</span></div>
+        <div class="acct" id="acct" hidden>
+          <i class="dot" id="acctDot"></i>
+          <span class="t" id="acctText"></span>
+          <button type="button" id="loginBtn" hidden>Google 로그인</button>
+          <button type="button" id="logoutBtn" hidden>로그아웃</button>
+        </div>
         <div class="lrow">
           <select id="saveFolder" aria-label="저장할 폴더"></select>
           <button type="button" id="saveSong" disabled>현재 곡 저장</button>
@@ -402,13 +471,23 @@
 </div>
 
 <script>
+// ---------- 클라우드 저장 설정 ----------
+// Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹)의 firebaseConfig 를 붙여 넣으세요. (README 참고)
+// null 이면 지금처럼 이 브라우저에만 저장합니다.
+const FIREBASE_CONFIG = null;
+/* 예:
+const FIREBASE_CONFIG = {
+  apiKey: "AIza...", authDomain: "my-countin.firebaseapp.com",
+  projectId: "my-countin", appId: "1:123:web:abc"
+};
+*/
 (function () {
   const $ = id => document.getElementById(id);
   const el = {
     url: $('url'), form: $('loadForm'), go: $('go'), pause: $('pause'), rewind: $('rewind'),
     bpm: $('bpm'), beatsN: $('beatsN'), start: $('start'), offset: $('offset'), vol: $('vol'),
     scoreUrl: $('scoreUrl'), tap: $('tap'), useNow: $('useNow'), status: $('status'), beats: $('beats'),
-    overlay: $('overlay'), count: $('count'), placeholder: $('placeholder')
+    overlay: $('overlay'), count: $('count'), placeholder: $('placeholder'), bar: $('bar')
   };
 
   if (location.protocol === 'file:') $('fileWarn').style.display = 'block';
@@ -419,7 +498,7 @@
     try {
       localStorage.setItem(KEY, JSON.stringify({
         url: el.url.value, bpm: el.bpm.value, beatsN: el.beatsN.value,
-        start: el.start.value, offset: el.offset.value, vol: el.vol.value, scoreUrl: el.scoreUrl.value
+        start: el.start.value, offset: el.offset.value, vol: el.vol.value, scoreUrl: el.scoreUrl.value, bar: el.bar.value
       }));
     } catch (e) {}
   }
@@ -427,11 +506,11 @@
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (!s) return;
-      for (const k of ['url', 'bpm', 'beatsN', 'start', 'offset', 'vol', 'scoreUrl']) if (s[k] != null) el[k].value = s[k];
+      for (const k of ['url', 'bpm', 'beatsN', 'start', 'offset', 'vol', 'scoreUrl', 'bar']) if (s[k] != null) el[k].value = s[k];
     } catch (e) {}
   }
   restore();
-  ['bpm', 'beatsN', 'start', 'offset', 'vol', 'scoreUrl'].forEach(k => el[k].addEventListener('change', onSettings));
+  ['bpm', 'beatsN', 'start', 'offset', 'vol', 'scoreUrl', 'bar'].forEach(k => el[k].addEventListener('change', onSettings));
   function onSettings() { save(); syncCurrentSong(); updateEff(); }
   el.bpm.addEventListener('input', updateEff);
 
@@ -458,6 +537,7 @@
     return parseFloat(str) || 0;
   }
   const getStart = () => Math.max(0, parseTime(el.start.value));
+  const getBar = () => { const v = parseInt(el.bar.value, 10); return Number.isFinite(v) ? clamp(v, 0, 9999) : 1; };
 
   function parseYouTube(input) {
     input = input.trim();
@@ -546,15 +626,40 @@
   }
 
   // ---------- 라이브러리 (폴더 / 저장한 노래 / 마지막 재생) ----------
-  const LKEY = 'countin-library-v1';
+  // 사용자별로 따로 저장: 로그인 전(게스트)은 LKEY, 로그인하면 LKEY:<uid> (+ Firestore users/<uid>)
+  const LKEY = 'countin-library-v1', AKEY = 'countin-active-user';
+  let ns = '';
+  try { ns = localStorage.getItem(AKEY) || ''; } catch (e) {}
+  const libKey = () => ns ? LKEY + ':' + ns : LKEY;
   let lib = { folders: [], songs: [], last: null };
-  try {
-    const raw = JSON.parse(localStorage.getItem(LKEY) || 'null');
-    if (raw && Array.isArray(raw.folders) && Array.isArray(raw.songs)) lib = { folders: raw.folders, songs: raw.songs, last: raw.last || null };
-  } catch (e) {}
+  function loadLocalLib() {
+    lib = { folders: [], songs: [], last: null };
+    try {
+      const raw = JSON.parse(localStorage.getItem(libKey()) || 'null');
+      if (raw && Array.isArray(raw.folders) && Array.isArray(raw.songs)) lib = { folders: raw.folders, songs: raw.songs, last: raw.last || null };
+    } catch (e) {}
+  }
+  loadLocalLib();
+  // 클라우드(Firebase) 상태 — 아래 '클라우드 저장' 구역에서 채움
+  function bodyOf(l) { return JSON.stringify({ folders: l.folders, songs: l.songs }); }
+  const cloud = { fb: null, user: null, loaded: false, scoresLoaded: false, lastPushed: null, baseBody: bodyOf(lib), timer: 0, pendingMerge: null, unsub: [] };
+  const dirtyKey = () => libKey() + ':dirty'; // 클라우드에 아직 못 올린 변경이 있음
+  function isDirty() { try { return !!localStorage.getItem(dirtyKey()); } catch (e) { return false; } }
   function persist() {
-    try { localStorage.setItem(LKEY, JSON.stringify(lib)); return true; }
-    catch (e) { setStatus('저장 실패: 브라우저 저장소를 쓸 수 없습니다.'); return false; }
+    let ok = true;
+    try {
+      localStorage.setItem(libKey(), JSON.stringify(lib));
+      if (ns && bodyOf(lib) !== (cloud.loaded ? cloud.lastPushed : cloud.baseBody)) localStorage.setItem(dirtyKey(), '1');
+    } catch (e) { ok = false; }
+    cloudPush();
+    if (!ok && !cloud.user) setStatus('저장 실패: 브라우저 저장소를 쓸 수 없습니다.');
+    return ok || !!cloud.user;
+  }
+  // 다른 라이브러리(백업 파일 / 로그인 전 데이터)를 id 기준으로 합치기
+  function mergeLib(d) {
+    const fids = new Set(lib.folders.map(f => f.id)), sids = new Set(lib.songs.map(s => s.id));
+    (d.folders || []).forEach(f => { if (f && f.id && f.name && !fids.has(f.id)) lib.folders.push({ id: String(f.id), name: String(f.name) }); });
+    (d.songs || []).forEach(s => { if (s && s.id && /^[\w-]{11}$/.test(s.vid) && !sids.has(s.id)) lib.songs.push(s); });
   }
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const fmtTime = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -562,7 +667,7 @@
   let curVid = null, curSongId = null, curTitle = '', selFolder = 'all', landing = false;
   let armed = null; // 두 번 눌러 삭제 확인
 
-  const curSettings = () => ({ bpm: getBpm(), beats: getBeats(), start: getStart(), offset: getOffset(), score: el.scoreUrl.value.trim() });
+  const curSettings = () => ({ bpm: getBpm(), beats: getBeats(), start: getStart(), offset: getOffset(), score: el.scoreUrl.value.trim(), bar: getBar() });
   const findSong = id => lib.songs.find(s => s.id === id);
 
   function syncCurrentSong() {
@@ -591,6 +696,7 @@
     el.bpm.value = String(o.bpm); el.beatsN.value = String(o.beats);
     el.start.value = String(o.start); el.offset.value = String(o.offset);
     el.scoreUrl.value = o.score || '';
+    el.bar.value = String(o.bar != null ? o.bar : 1);
     el.url.value = 'https://youtu.be/' + o.vid;
     drawBeats(0); save();
   }
@@ -670,7 +776,7 @@
       const txt = document.createElement('span'); txt.className = 'txt';
       const t = document.createElement('span'); t.className = 't'; t.textContent = s.title || s.vid;
       const m = document.createElement('span'); m.className = 'm';
-      m.textContent = s.bpm + ' BPM · ' + s.beats + '박' + (s.start ? ' · ' + fmtTime(s.start) + '부터' : '') + (s.score ? ' · 악보 있음' : '');
+      m.textContent = s.bpm + ' BPM · ' + s.beats + '박' + (s.start ? ' · ' + fmtTime(s.start) + '부터' : '') + (s.score ? ' · 악보 링크' : '') + (scoreVids.has(s.vid) ? ' · 악보 파일' : '');
       txt.append(t, m); open.append(img, txt); li.appendChild(open);
 
       const mv = document.createElement('select'); mv.setAttribute('aria-label', '폴더 이동');
@@ -709,9 +815,10 @@
     lib.folders.push(f); selFolder = f.id; $('folderName').value = '';
     persist(); renderLib();
   });
-  $('exportBtn').addEventListener('click', function () {
+  $('exportBtn').addEventListener('click', async function () {
+    const scores = await scoreAll().catch(() => []);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 2)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(Object.assign({}, lib, { scores: scores || [] }), null, 2)], { type: 'application/json' }));
     a.download = 'countin-library.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -722,10 +829,13 @@
     file.text().then(function (txt) {
       const d = JSON.parse(txt);
       if (!Array.isArray(d.folders) || !Array.isArray(d.songs)) throw new Error('format');
-      const fids = new Set(lib.folders.map(f => f.id)), sids = new Set(lib.songs.map(s => s.id));
-      d.folders.forEach(f => { if (f && f.id && f.name && !fids.has(f.id)) lib.folders.push({ id: String(f.id), name: String(f.name) }); });
-      d.songs.forEach(s => { if (s && s.id && /^[\w-]{11}$/.test(s.vid) && !sids.has(s.id)) lib.songs.push(s); });
-      persist(); renderLib(); setStatus('백업을 가져왔습니다.');
+      mergeLib(d);
+      persist(); renderLib();
+      const scs = (Array.isArray(d.scores) ? d.scores : []).filter(x => x && /^[\w-]{11}$/.test(x.vid) && typeof x.data === 'string' && !scoreVids.has(x.vid));
+      return Promise.all(scs.map(x => scorePut({ vid: x.vid, name: String(x.name || '악보'), data: x.data }))).then(() => {
+        renderLib(); setStatus('백업을 가져왔습니다.');
+        if (curVid && scs.some(x => x.vid === curVid)) loadScoreFor(curVid, true);
+      });
     }).catch(() => setStatus('백업 파일을 읽지 못했습니다.'));
   });
 
@@ -825,7 +935,9 @@
   function loadVideo(id, start) {
     cancelCount();
     ready = false; enable(false); lamp('loading');
+    const vidChanged = id !== curVid;
     curVid = id; curTitle = '';
+    if (vidChanged) loadScoreFor(id);
     $('saveSong').disabled = false;
     el.placeholder.style.display = 'none';
     if (!apiReady) { pendingLoad = { id, start }; setStatus('유튜브 API 로딩 중…'); return; }
@@ -848,7 +960,7 @@
     if (p.t != null) el.start.value = String(p.t);
     save();
     curSongId = null; landing = false;
-    if (p.id !== curVid) { el.scoreUrl.value = ''; save(); }
+    if (p.id !== curVid) { el.scoreUrl.value = ''; el.bar.value = '1'; save(); }
     loadVideo(p.id, getStart());
     renderLib();
   });
@@ -946,6 +1058,259 @@
   $('scoreBtn').addEventListener('click', openScore);
   el.scoreUrl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); openScore(); } });
 
+  // ---------- 악보 파일(MusicXML) → 노래에 맞춰 한 마디씩 ----------
+  // 영상 시간을 (시작 위치 = '시작 마디'의 첫 박) 기준으로 BPM·박자표를 써서 몇 번째 마디인지 계산합니다.
+  // 곡 전체를 한 번만 그려 두고 현재 마디 영역만 잘라(viewBox) 보여 주므로, 마디가 바뀔 때 지연이 없습니다.
+  const OSMD_SRC = 'https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js';
+  const LOOKAHEAD = 0.12; // 초: 다음 마디를 아주 살짝 먼저 보여 줘서 읽기 편하게
+  const scoreVids = new Set();
+  let sc = null, scoreToken = 0, sheetOn = true, scoreLoading = false, scoreErr = false;
+
+  // IndexedDB: 악보 파일은 커서 localStorage 대신 여기에 영상 ID별로 저장
+  const scoreDbName = u => 'countin-scores' + (u ? ':' + u : '');
+  function idb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(scoreDbName(ns), 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('scores', { keyPath: 'vid' });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  function idbDo(mode, fn) {
+    return idb().then(db => new Promise((res, rej) => {
+      const tx = db.transaction('scores', mode), req = fn(tx.objectStore('scores'));
+      tx.oncomplete = () => { db.close(); res(req.result); };
+      tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); };
+    }));
+  }
+  const scoreGet = vid => idbDo('readonly', st => st.get(vid));
+  // *Local: 이 기기에만 / scorePut·scoreDel: 로그인 중이면 클라우드에도 반영
+  const scorePutLocal = v => idbDo('readwrite', st => st.put(v)).then(() => { scoreVids.add(v.vid); });
+  const scoreDelLocal = vid => idbDo('readwrite', st => st.delete(vid)).then(() => { scoreVids.delete(vid); });
+  const scorePut = v => {
+    v = Object.assign({}, v, { updatedAt: Date.now() });
+    return scorePutLocal(v).then(() => { cloudScoreUp(v); });
+  };
+  const scoreDel = vid => scoreDelLocal(vid).then(() => { cloudScoreDel(vid); });
+  const scoreAll = () => window.indexedDB ? idbDo('readonly', st => st.getAll()) : Promise.resolve([]);
+  function reloadScoreList() {
+    scoreVids.clear();
+    return scoreAll().then(list => { (list || []).forEach(v => scoreVids.add(v.vid)); renderLib(); updateScoreUI(); }).catch(() => {});
+  }
+  reloadScoreList();
+
+  let osmdLib = null;
+  function loadOSMD() {
+    if (window.opensheetmusicdisplay) return Promise.resolve(window.opensheetmusicdisplay);
+    if (osmdLib) return osmdLib;
+    osmdLib = new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = OSMD_SRC;
+      s.onload = () => window.opensheetmusicdisplay ? res(window.opensheetmusicdisplay) : rej(new Error('악보 엔진 로딩 실패'));
+      s.onerror = () => { osmdLib = null; s.remove(); rej(new Error('악보 엔진을 불러오지 못했습니다 (네트워크 확인)')); };
+      document.head.appendChild(s);
+    });
+    return osmdLib;
+  }
+
+  function sheetMsg(text) {
+    $('sheetCur').textContent = ''; $('sheetNext').textContent = '';
+    if (text) { const d = document.createElement('div'); d.className = 'msg'; d.textContent = text; $('sheetCur').appendChild(d); }
+  }
+  function updateScoreUI() {
+    const has = !!(sc || scoreLoading || scoreErr);
+    document.body.classList.toggle('has-score', has && sheetOn);
+    $('sheetBtn').style.display = has ? '' : 'none';
+    $('sheetBtn').setAttribute('aria-pressed', String(sheetOn));
+    $('scoreFileDel').disabled = !(curVid && scoreVids.has(curVid));
+  }
+  function clearScore() {
+    sc = null; scoreLoading = false; scoreErr = false; sheetMsg('');
+    $('barNo').textContent = '–'; $('barBeats').textContent = ''; $('scoreTitle').textContent = '';
+    $('scoreFileName').textContent = '없음 · .musicxml / .xml / .mxl';
+    updateScoreUI();
+  }
+
+  function loadScoreFor(vid, force) {
+    if (!force && sc && sc.vid === vid) return;
+    const token = ++scoreToken;
+    clearScore();
+    if (!vid || !window.indexedDB) return;
+    scoreGet(vid).then(entry => {
+      if (token === scoreToken && entry) renderScore(entry, token);
+    }).catch(() => {});
+  }
+
+  function renderScore(entry, token) {
+    sc = null; scoreErr = false; scoreLoading = true; updateScoreUI();
+    $('scoreFileName').textContent = entry.name; $('scoreTitle').textContent = entry.name;
+    $('barNo').textContent = '–'; $('barBeats').textContent = '';
+    sheetMsg('악보 그리는 중…');
+    loadOSMD().then(lib => {
+      if (token !== scoreToken) return;
+      // 화면 밖에서 고정 폭으로 한 번 그린 뒤 SVG만 가져옵니다.
+      const host = document.createElement('div');
+      host.style.cssText = 'position:absolute;left:-20000px;top:0;width:1000px;visibility:hidden';
+      document.body.appendChild(host);
+      const osmd = new lib.OpenSheetMusicDisplay(host, {
+        autoResize: false, backend: 'svg', drawingParameters: 'compacttight',
+        drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawCredits: false,
+        drawPartNames: false, drawPartAbbreviations: false, drawMeasureNumbers: false
+      });
+      return osmd.load(entry.data).then(() => {
+        if (token !== scoreToken) return;
+        try { osmd.EngravingRules.RenderMultipleRestMeasures = false; } catch (e) {}
+        osmd.render();
+        const built = buildTimeline(osmd);
+        const svg = host.querySelector('svg');
+        if (!svg || !built.length) throw new Error('마디를 찾지 못했습니다');
+        svg.removeAttribute('width'); svg.removeAttribute('height');
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        const svg2 = svg.cloneNode(true);
+        sheetMsg('');
+        $('sheetCur').appendChild(svg); $('sheetNext').appendChild(svg2);
+        sc = { vid: entry.vid, m: built, svg, svg2, shown: -2, beat: -2 };
+        scoreLoading = false; updateScoreUI();
+        setStatus('악보 준비 완료 — ' + built.length + '마디 · 시작 위치 = ' + getBar() + '마디');
+      }).finally(() => host.remove());
+    }).catch(err => {
+      if (token !== scoreToken) return;
+      const msg = (err && err.message) || String(err);
+      log('score error ' + msg);
+      sc = null; scoreLoading = false; scoreErr = true;
+      sheetMsg('악보를 그리지 못했습니다: ' + msg);
+      updateScoreUI();
+    });
+  }
+
+  // 마디마다 { 마디 번호, 박 수, 곡 처음부터의 시작 박, 잘라 보일 영역(viewBox) }
+  function buildTimeline(osmd) {
+    const src = osmd.Sheet.SourceMeasures, ml = osmd.GraphicSheet.MeasureList, U = 10 * (osmd.zoom || 1);
+    // 줄(system)마다 세로 영역: 위아래 줄과의 중간까지 (가사·코드 포함되도록)
+    const systems = [];
+    (osmd.GraphicSheet.MusicPages || []).forEach(pg => (pg.MusicSystems || []).forEach(sy => systems.push(sy)));
+    const sysTop = sy => sy.StaffLines[0].PositionAndShape.AbsolutePosition.y;
+    const sysBot = sy => sy.StaffLines[sy.StaffLines.length - 1].PositionAndShape.AbsolutePosition.y + 4;
+    function band(sy) {
+      const k = systems.indexOf(sy);
+      if (k < 0 || !sy.StaffLines || !sy.StaffLines.length) return null;
+      let top = k > 0 ? (sysBot(systems[k - 1]) + sysTop(sy)) / 2 : sysTop(sy) - 5;
+      let bot = k < systems.length - 1 ? (sysBot(sy) + sysTop(systems[k + 1])) / 2 : sysBot(sy) + 6;
+      if (k === 0 || k === systems.length - 1) sy.StaffLines.forEach(sl => {
+        const p = sl.PositionAndShape, y = p.AbsolutePosition.y;
+        if (k === 0) top = Math.min(top, y + p.BorderMarginTop - 1);
+        if (k === systems.length - 1) bot = Math.max(bot, y + p.BorderMarginBottom + 1);
+      });
+      return [top, bot];
+    }
+    let acc = 0, lastBox = null;
+    return src.map((m, i) => {
+      const ts = m.ActiveTimeSignature, den = ts ? ts.Denominator : 4, num = ts ? ts.Numerator : 4;
+      let beats = m.Duration && m.Duration.RealValue > 0 ? m.Duration.RealValue * den : num; // 못갖춘마디는 짧게
+      if (!(beats > 0)) beats = 4;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      (ml[i] || []).forEach(gm => {
+        if (!gm || !gm.PositionAndShape) return;
+        const p = gm.PositionAndShape, a = p.AbsolutePosition;
+        x0 = Math.min(x0, a.x + p.BorderLeft); x1 = Math.max(x1, a.x + p.BorderRight);
+        const sy = gm.ParentStaffLine && gm.ParentStaffLine.ParentMusicSystem;
+        const b = sy && band(sy);
+        if (b) { y0 = Math.min(y0, b[0]); y1 = Math.max(y1, b[1]); }
+        else { y0 = Math.min(y0, a.y - 5); y1 = Math.max(y1, a.y + 9); }
+      });
+      let box = null;
+      if ([x0, x1, y0, y1].every(Number.isFinite) && x1 > x0 && y1 > y0) {
+        box = [(x0 - 1) * U, y0 * U, (x1 - x0 + 2) * U, (y1 - y0) * U].map(v => Math.round(v * 10) / 10).join(' ');
+        lastBox = box;
+      }
+      const o = { num: m.MeasureNumber, beats, start: acc, box: box || lastBox };
+      acc += beats;
+      return o;
+    });
+  }
+
+  // 유튜브 getCurrentTime()은 띄엄띄엄 갱신되므로 재생 중에는 그 사이를 보간합니다.
+  let tRaw = -1, tBase = 0, tAt = 0;
+  function videoTime() {
+    let raw;
+    try { raw = player.getCurrentTime(); } catch (e) { return null; }
+    if (!Number.isFinite(raw)) return null;
+    const now = performance.now();
+    if (raw !== tRaw) { tRaw = raw; tBase = raw; tAt = now; }
+    if (!isPlaying()) return raw;
+    return tBase + Math.min(1, (now - tAt) / 1000) * getRate();
+  }
+  function measureAt(beat) {
+    const m = sc.m;
+    if (beat <= 0) return 0;
+    let lo = 0, hi = m.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (m[mid].start <= beat) lo = mid; else hi = mid - 1; }
+    return lo;
+  }
+  function anchorIndex() {
+    const want = getBar(), m = sc.m;
+    const idx = m.findIndex(x => x.num === want);
+    return idx >= 0 ? idx : clamp(want - (m[0].num === 0 ? 0 : 1), 0, m.length - 1);
+  }
+  function scoreTick() {
+    requestAnimationFrame(scoreTick);
+    if (!sc || !sheetOn || !player || !ready) return;
+    const t = videoTime(); if (t == null) return;
+    const a = anchorIndex();
+    // 카운트 중에는 시작 마디를 미리 보여 줍니다.
+    const beat = counting ? sc.m[a].start : sc.m[a].start + (t + LOOKAHEAD - getStart()) * getBpm() / 60;
+    const i = measureAt(beat), cur = sc.m[i];
+    const nb = Math.max(1, Math.round(cur.beats));
+    if (i !== sc.shown) {
+      sc.shown = i; sc.beat = -2;
+      if (cur.box) sc.svg.setAttribute('viewBox', cur.box);
+      const nx = sc.m[i + 1];
+      if (nx && nx.box) { sc.svg2.setAttribute('viewBox', nx.box); sc.svg2.style.visibility = ''; }
+      else sc.svg2.style.visibility = 'hidden';
+      $('barNo').textContent = cur.num + ' / ' + sc.m[sc.m.length - 1].num;
+      const bd = $('barBeats');
+      if (bd.children.length !== nb) { bd.textContent = ''; for (let k = 0; k < nb; k++) bd.appendChild(document.createElement('i')); }
+    }
+    const on = counting ? -1 : clamp(Math.floor(beat - cur.start), 0, nb - 1);
+    if (on !== sc.beat) { sc.beat = on; [...$('barBeats').children].forEach((d, k) => d.classList.toggle('on', k === on)); }
+  }
+  requestAnimationFrame(scoreTick);
+
+  function readScoreFile(file) {
+    return file.arrayBuffer().then(buf => {
+      const u8 = new Uint8Array(buf);
+      if (u8[0] === 0x50 && u8[1] === 0x4b) { // .mxl(압축) → OSMD는 바이너리 문자열로 받음
+        let s = '';
+        for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return s;
+      }
+      const txt = new TextDecoder(u8[0] === 0xff || u8[0] === 0xfe ? 'utf-16' : 'utf-8').decode(u8);
+      if (!/<score-(partwise|timewise)/.test(txt)) throw new Error('MusicXML 파일이 아닙니다');
+      return txt;
+    });
+  }
+  $('scoreFile').addEventListener('change', function () {
+    const file = this.files[0]; this.value = '';
+    if (!file) return;
+    if (!curVid) { setStatus('먼저 유튜브 영상을 불러온 뒤 악보 파일을 넣으세요.'); return; }
+    if (!window.indexedDB) { setStatus('이 브라우저에서는 악보 파일을 저장할 수 없습니다.'); return; }
+    const vid = curVid;
+    readScoreFile(file).then(data => {
+      const entry = { vid, name: file.name.replace(/\.(musicxml|xml|mxl)$/i, ''), data };
+      return scorePut(entry).then(() => {
+        sheetOn = true; renderLib();
+        if (curVid === vid) renderScore(entry, ++scoreToken);
+      });
+    }).catch(err => setStatus('악보 파일을 읽지 못했습니다: ' + ((err && err.message) || err)));
+  });
+  $('scoreFileDel').addEventListener('click', function () {
+    if (!curVid) return;
+    scoreDel(curVid).then(() => { ++scoreToken; clearScore(); renderLib(); setStatus('악보 파일을 뺐습니다.'); }).catch(() => {});
+  });
+  $('sheetBtn').addEventListener('click', function () { sheetOn = !sheetOn; if (sc) sc.shown = -2; updateScoreUI(); });
+  function nudgeBar(d) { el.bar.value = String(clamp(getBar() + d, 0, 9999)); onSettings(); if (sc) sc.shown = -2; }
+  $('barPrev').addEventListener('click', () => nudgeBar(-1));
+  $('barNext').addEventListener('click', () => nudgeBar(1));
+  el.bar.addEventListener('input', () => { if (sc) sc.shown = -2; });
+
   // ---------- 탭 템포 ----------
   let taps = [];
   el.tap.addEventListener('click', function () {
@@ -1011,6 +1376,237 @@
     }
     startCount();
   }
+  // ---------- 클라우드 저장 (Firebase: Google 로그인 + Firestore, 사용자마다 따로) ----------
+  // Firestore 구조: users/{uid} = { folders, songs, updatedAt }
+  //                 users/{uid}/scores/{영상ID} = { name, kind, gz, b64, updatedAt }
+  const FB_VER = '10.12.2';
+  const MAX_SCORE_B64 = 1000000; // Firestore 문서 1MiB 제한
+  function cloudUI(state, msg) {
+    $('acct').hidden = false;
+    $('acctDot').dataset.s = state || '';
+    const t = $('acctText'); t.textContent = ''; t.title = '';
+    if (cloud.user) {
+      const b = document.createElement('b'); b.textContent = cloud.user.displayName || cloud.user.email || '로그인됨';
+      t.append(b, ' · ' + (msg || { ok: '클라우드에 저장됨', saving: '저장 중…', error: '저장 실패' }[state] || '동기화 중…'));
+      t.title = cloud.user.email || '';
+    } else t.textContent = msg || '로그인하면 내 노래를 클라우드에 저장하고 여러 기기에서 씁니다';
+    $('loginBtn').hidden = !!cloud.user || !cloud.fb;
+    $('logoutBtn').hidden = !cloud.user;
+  }
+  const errText = e => (e && (e.code || e.message)) || String(e);
+  function onCloudErr(e) {
+    cloudUI('error', e && e.code === 'permission-denied' ? '권한 없음 — Firestore 보안 규칙을 확인하세요' : '동기화 오류: ' + errText(e));
+  }
+
+  // 노래 목록 올리기 (변경 후 잠깐 모았다가 한 번에)
+  function cloudPush() {
+    if (!cloud.user || !cloud.loaded) return;
+    clearTimeout(cloud.timer);
+    cloud.timer = setTimeout(cloudPushNow, 700);
+  }
+  function cloudPushNow() {
+    clearTimeout(cloud.timer);
+    if (!cloud.user || !cloud.loaded) return Promise.resolve();
+    const body = bodyOf(lib);
+    if (body === cloud.lastPushed) return Promise.resolve();
+    cloud.lastPushed = body;
+    const f = cloud.fb, uid = cloud.user.uid, dk = dirtyKey();
+    try { localStorage.setItem(dk, '1'); } catch (e) {}
+    cloudUI('saving');
+    return f.setDoc(f.doc(f.db, 'users', uid), Object.assign(JSON.parse(body), { updatedAt: f.serverTimestamp() }))
+      .then(() => {
+        if (!cloud.user || cloud.user.uid !== uid || cloud.lastPushed !== body) return;
+        try { localStorage.removeItem(dk); } catch (e) {}
+        cloudUI('ok');
+      })
+      .catch(e => { if (cloud.lastPushed === body) cloud.lastPushed = null; onCloudErr(e); });
+  }
+  function afterLibChange() {
+    if (curSongId && !findSong(curSongId)) curSongId = null;
+    if (selFolder !== 'all' && selFolder !== 'none' && !lib.folders.some(f => f.id === selFolder)) selFolder = 'all';
+    armed = null; persist(); renderLib();
+  }
+  // 다른 기기에서 바뀐 노래 목록 받기
+  function onLibSnap(snap) {
+    if (snap.metadata.hasPendingWrites) return;
+    const d = snap.data();
+    const remote = d && Array.isArray(d.folders) && Array.isArray(d.songs) ? { folders: d.folders, songs: d.songs } : null;
+    const rBody = remote ? bodyOf(remote) : null;
+    if (!cloud.loaded) {
+      cloud.loaded = true;
+      // 이 기기에 아직 못 올린 변경이 있으면 이 기기 것을, 아니면 클라우드 것을 사용
+      if (remote && !isDirty()) { lib.folders = remote.folders; lib.songs = remote.songs; }
+      if (cloud.pendingMerge) { mergeLib(cloud.pendingMerge); cloud.pendingMerge = null; }
+      cloud.lastPushed = rBody;
+      afterLibChange();
+      if (bodyOf(lib) === rBody) cloudUI('ok');
+      return;
+    }
+    if (!remote || rBody === cloud.lastPushed) return;
+    cloud.lastPushed = rBody;
+    lib.folders = remote.folders; lib.songs = remote.songs;
+    afterLibChange();
+    cloudUI('ok');
+  }
+
+  // 악보 파일: 바이트 → (gzip) → base64 로 Firestore 문서 하나에 저장
+  function binStr(u8) {
+    let s = '';
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return s;
+  }
+  function b64ToBytes(b) { const s = atob(b), u8 = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); return u8; }
+  const pipeBytes = (u8, stream) => new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer().then(b => new Uint8Array(b));
+  async function packScore(data) {
+    const bin = data.charCodeAt(0) === 0x50 && data.charCodeAt(1) === 0x4b; // .mxl(이미 압축됨)
+    let u8;
+    if (bin) { u8 = new Uint8Array(data.length); for (let i = 0; i < data.length; i++) u8[i] = data.charCodeAt(i); }
+    else u8 = new TextEncoder().encode(data);
+    const gz = !bin && typeof CompressionStream === 'function';
+    if (gz) u8 = await pipeBytes(u8, new CompressionStream('gzip'));
+    return { kind: bin ? 'bin' : 'txt', gz, b64: btoa(binStr(u8)) };
+  }
+  async function unpackScore(d) {
+    let u8 = b64ToBytes(d.b64);
+    if (d.gz) u8 = await pipeBytes(u8, new DecompressionStream('gzip'));
+    return d.kind === 'bin' ? binStr(u8) : new TextDecoder().decode(u8);
+  }
+  function cloudScoreUp(v) {
+    if (!cloud.user) return;
+    const f = cloud.fb, uid = cloud.user.uid;
+    packScore(v.data).then(p => {
+      if (p.b64.length > MAX_SCORE_B64) { setStatus('악보 파일이 너무 커서 클라우드에는 저장하지 못했습니다 (이 기기에만 저장됨).'); return; }
+      return f.setDoc(f.doc(f.db, 'users', uid, 'scores', v.vid), { name: String(v.name || '악보'), kind: p.kind, gz: p.gz, b64: p.b64, updatedAt: v.updatedAt || Date.now() });
+    }).catch(e => setStatus('악보 클라우드 저장 실패: ' + errText(e)));
+  }
+  function cloudScoreDel(vid) {
+    if (!cloud.user) return;
+    const f = cloud.fb;
+    f.deleteDoc(f.doc(f.db, 'users', cloud.user.uid, 'scores', vid)).catch(e => setStatus('악보 클라우드 삭제 실패: ' + errText(e)));
+  }
+  function onScoreSnap(qs) {
+    const uid = cloud.user && cloud.user.uid, first = !cloud.scoresLoaded;
+    cloud.scoresLoaded = true;
+    const same = () => cloud.user && cloud.user.uid === uid;
+    const jobs = qs.docChanges().map(ch => {
+      const vid = ch.doc.id;
+      if (!/^[\w-]{11}$/.test(vid)) return null;
+      if (ch.type === 'removed') return same() ? scoreDelLocal(vid).then(() => vid, () => null) : null;
+      const d = ch.doc.data();
+      return scoreGet(vid).then(local => {
+        if (local && (local.updatedAt || 0) >= (d.updatedAt || 0)) return null;
+        return unpackScore(d).then(data => same() && scorePutLocal({ vid, name: String(d.name || '악보'), data, updatedAt: d.updatedAt || 0 }).then(() => vid));
+      }).catch(() => null);
+    });
+    Promise.all(jobs).then(vids => {
+      vids = vids.filter(x => typeof x === 'string');
+      if (vids.length) { renderLib(); updateScoreUI(); if (curVid && vids.includes(curVid)) loadScoreFor(curVid, true); }
+      if (first && same()) { // 이 기기에만 있는 악보는 올리기
+        const remote = new Set(qs.docs.map(x => x.id));
+        scoreAll().then(list => (list || []).forEach(v => { if (!remote.has(v.vid)) cloudScoreUp(v); })).catch(() => {});
+      }
+    });
+  }
+
+  // 사용자 전환
+  function switchNs(next) {
+    ns = next;
+    try { next ? localStorage.setItem(AKEY, next) : localStorage.removeItem(AKEY); } catch (e) {}
+    loadLocalLib(); cloud.baseBody = bodyOf(lib);
+    if (curSongId && !findSong(curSongId)) curSongId = null;
+    selFolder = 'all'; armed = null;
+    renderLib();
+    return reloadScoreList().then(() => { if (curVid) loadScoreFor(curVid, true); });
+  }
+  // 로그아웃하면 이 기기에 남은 그 사용자의 사본을 지움 (공용 기기 대비, 원본은 클라우드에 있음)
+  function forgetUser(uid) {
+    try { localStorage.removeItem(LKEY + ':' + uid); localStorage.removeItem(LKEY + ':' + uid + ':dirty'); } catch (e) {}
+    if (window.indexedDB) try { indexedDB.deleteDatabase(scoreDbName(uid)); } catch (e) {}
+  }
+  async function onAuth(user) {
+    cloud.unsub.forEach(u => { try { u(); } catch (e) {} }); cloud.unsub = [];
+    clearTimeout(cloud.timer);
+    cloud.loaded = false; cloud.scoresLoaded = false; cloud.lastPushed = null; cloud.user = null;
+    if (!user) {
+      if (ns) { const old = ns; await switchNs(''); forgetUser(old); }
+      cloudUI('');
+      return;
+    }
+    if (ns !== user.uid) {
+      const old = ns;
+      if (!old && (lib.songs.length || lib.folders.length || scoreVids.size)) {
+        // 로그인 전에 이 기기에 저장한 노래/악보는 이 계정으로 옮김
+        cloud.pendingMerge = { folders: lib.folders, songs: lib.songs };
+        const guestScores = await scoreAll().catch(() => []);
+        await switchNs(user.uid);
+        for (const v of guestScores || []) await scorePutLocal(v).catch(() => {});
+        try { localStorage.removeItem(LKEY); } catch (e) {}
+        if (window.indexedDB) try { indexedDB.deleteDatabase(scoreDbName('')); } catch (e) {}
+        renderLib(); updateScoreUI();
+        if (curVid) loadScoreFor(curVid, true);
+      } else {
+        await switchNs(user.uid);
+        if (old) forgetUser(old);
+      }
+    }
+    cloud.user = user;
+    cloudUI('saving', '불러오는 중…');
+    const f = cloud.fb;
+    cloud.unsub.push(f.onSnapshot(f.doc(f.db, 'users', user.uid), onLibSnap, onCloudErr));
+    cloud.unsub.push(f.onSnapshot(f.collection(f.db, 'users', user.uid, 'scores'), onScoreSnap, onCloudErr));
+  }
+
+  $('loginBtn').addEventListener('click', function () {
+    if (!cloud.fb) return;
+    cloud.fb.signIn().catch(e => {
+      if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+      setStatus('로그인 실패: ' + (e.code === 'auth/unauthorized-domain' ? '이 주소를 Firebase 인증 → 승인된 도메인에 추가하세요.' : errText(e)));
+    });
+  });
+  let logoutArmed = false;
+  $('logoutBtn').addEventListener('click', function () {
+    if (!cloud.fb || !cloud.user) return;
+    const b = this; b.disabled = true;
+    Promise.race([cloudPushNow(), new Promise(r => setTimeout(r, 4000))]).then(() => {
+      b.disabled = false;
+      if (isDirty() && !logoutArmed) { // 아직 못 올린 변경이 있으면 한 번 더 확인
+        logoutArmed = true; b.textContent = '저장 안 된 변경 있음 · 한 번 더';
+        return;
+      }
+      logoutArmed = false; b.textContent = '로그아웃';
+      cloud.fb.signOut().catch(e => setStatus('로그아웃 실패: ' + errText(e)));
+    });
+  });
+
+  (function initCloud() {
+    if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey) {
+      if (ns) switchNs('');
+      cloudUI('', '클라우드 저장 꺼짐 — FIREBASE_CONFIG 설정 필요 (README)');
+      return;
+    }
+    if (location.protocol === 'file:') { cloudUI('error', '파일로 열면 로그인할 수 없습니다 — 웹 서버로 여세요'); return; }
+    cloudUI('', '클라우드 연결 중…');
+    const base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
+    Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(n => import(base + n))).then(([A, Au, F]) => {
+      const app = A.initializeApp(FIREBASE_CONFIG);
+      const auth = Au.getAuth(app);
+      const provider = new Au.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' }); // 여러 계정 중 고르기
+      cloud.fb = {
+        auth, db: F.getFirestore(app),
+        doc: F.doc, collection: F.collection, setDoc: F.setDoc, deleteDoc: F.deleteDoc,
+        onSnapshot: F.onSnapshot, serverTimestamp: F.serverTimestamp,
+        signIn: () => Au.signInWithPopup(auth, provider).catch(e => {
+          if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return Au.signInWithRedirect(auth, provider);
+          throw e;
+        }),
+        signOut: () => Au.signOut(auth)
+      };
+      cloudUI('');
+      Au.onAuthStateChanged(auth, u => { onAuth(u).catch(e => cloudUI('error', errText(e))); });
+    }).catch(() => cloudUI('error', '클라우드에 연결하지 못했습니다 — 이 기기에만 저장됩니다'));
+  })();
+
   // 버튼에 포커스가 있을 때 스페이스를 떼면 그 버튼이 눌리는 것을 막습니다.
   document.addEventListener('keyup', function (e) {
     if (e.code === 'Space' && (e.target.tagName || '').toLowerCase() === 'button') e.preventDefault();
