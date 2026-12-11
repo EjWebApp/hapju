@@ -1,0 +1,28 @@
+/* ---------- 악보: 노래에 맞춰 한 마디씩 ---------- */
+:root { --sh: clamp(150px, 24svh, 280px); --sx: 0px; }
+body.has-score { --sx: calc(var(--sh) + 12px); }
+.score {
+  display: none; flex-direction: column; gap: 6px; height: var(--sh); padding: 8px 12px 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+}
+body.has-score .score { display: flex; }
+.score-bar { display: flex; align-items: center; gap: 12px; min-height: 26px; }
+.score-bar b { font-family: var(--mono); font-size: 15px; font-weight: 600; color: var(--text); min-width: 5.5em; font-variant-numeric: tabular-nums; }
+.score-bar .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dim); }
+.score-bar button { background: var(--soft); border: 1px solid var(--line2); border-radius: 6px; padding: 3px 10px; font-size: 12px; color: var(--text2); white-space: nowrap; }
+.bdots { display: flex; gap: 5px; }
+.bdots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line2); }
+.bdots i.on { background: var(--accent); }
+.bdots i.on:first-child { background: var(--one); }
+.sheet { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .5fr); gap: 12px; }
+.sheet > div { position: relative; min-height: 0; }
+.sheet svg { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+.sheet .next { opacity: .35; border-left: 1px dashed var(--line2); }
+.sheet .next::before { content: "NEXT"; position: absolute; top: 0; left: 8px; font: 10px var(--mono); letter-spacing: .16em; color: var(--text); }
+.sheet .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 13px; text-align: center; }
+#sheetBtn[aria-pressed=false] { color: var(--dim); }
+.filerow { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.filerow label, .filerow button { background: var(--soft); border: 1px solid var(--line2); border-radius: 6px; padding: 7px 10px; font-size: 12px; color: var(--text2); white-space: nowrap; cursor: pointer; }
+.filerow input { display: none; }
+.filerow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dim); }
+@media (max-width: 600px) { .score-bar .fname { display: none; } .sheet { grid-template-columns: minmax(0, 1fr) minmax(0, .4fr); } }

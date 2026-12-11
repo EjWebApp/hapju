@@ -2,3 +2,10 @@
 client_secret*.json
 .env
 .env.*
+!.env.example
+
+# 빌드 · 의존성
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo

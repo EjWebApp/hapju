@@ -1,0 +1,76 @@
+/* ---------- 링크 입력 ---------- */
+#loadForm { display: flex; gap: 8px; }
+.src {
+  flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0 14px;
+}
+.src:focus-within { border-color: var(--accent); }
+.src span { font-family: var(--mono); font-size: 10px; color: var(--dim2); letter-spacing: .12em; }
+#url { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-family: var(--mono); font-size: 14px; padding: 12px 0; }
+.btn-soft {
+  background: var(--soft); border: 1px solid var(--line2); border-radius: 8px; padding: 0 20px;
+  font-size: 14px; font-weight: 600; white-space: nowrap; flex-shrink: 0;
+}
+.btn-soft:hover:not(:disabled) { background: #e8e5df; }
+
+/* ---------- 영상 ---------- */
+.stage {
+  position: relative; aspect-ratio: 16 / 9; background: var(--text);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  width: 100%; margin: 0 auto;
+}
+.stage iframe, #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.placeholder {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: repeating-linear-gradient(90deg, transparent 0 47px, #262420 47px 48px); text-align: center; padding: 20px;
+}
+.placeholder b { font-family: var(--mono); font-size: 11px; letter-spacing: .3em; color: var(--dim3); font-weight: 400; }
+.placeholder span { font-size: 14px; color: var(--dim3); }
+.overlay {
+  position: absolute; inset: 0; display: none; place-items: center;
+  background: rgba(255, 255, 255, .9); pointer-events: none;
+}
+.overlay.on { display: grid; }
+.overlay span {
+  font-family: var(--mono); font-size: clamp(90px, 22vw, 180px); font-weight: 600; color: var(--accent);
+  line-height: 1; font-variant-numeric: tabular-nums;
+}
+.overlay span.first { color: var(--one); }
+.overlay span.pop { animation: pop .18s ease-out; }
+@keyframes pop { from { transform: scale(1.3); opacity: .5; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .overlay span.pop { animation: none; } }
+
+.now { color: var(--dim); font-size: 13px; min-height: 1.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -4px; }
+.now b { color: var(--text); font-weight: 600; }
+
+/* ---------- 박자 LED ---------- */
+.beats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.beats i {
+  height: var(--led-h); border-radius: 6px; background: var(--card); border: 1px solid var(--line);
+  display: flex; align-items: center; padding: 0 12px; font: 12px var(--mono); font-style: normal; color: var(--dim3);
+  transition: background 60ms;
+}
+.beats i.on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 24px #ff6a2b88; }
+.beats i.on.first { background: var(--one); border-color: var(--one); box-shadow: 0 0 24px #2f5bff88; }
+
+/* ---------- 재생 버튼 ---------- */
+.controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.controls button {
+  height: var(--btn-h); padding: 0 22px; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  color: var(--text2); display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap;
+}
+.controls button:hover:not(:disabled) { border-color: #bdb8ae; }
+.controls .go {
+  flex: 1; min-width: 240px; background: var(--accent); border: 0; color: #fff; font-size: 17px; font-weight: 700; gap: 12px;
+}
+.controls .go:hover:not(:disabled) { background: var(--accent-h); }
+.controls .go.cancel { background: var(--card); color: var(--danger); border: 1px solid var(--danger); }
+.tri { width: 0; height: 0; border-left: 13px solid currentColor; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+.sq { width: 12px; height: 12px; background: currentColor; border-radius: 2px; }
+.pz { display: flex; gap: 3px; } .pz::before, .pz::after { content: ""; width: 4px; height: 13px; background: currentColor; }
+.key { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line2); border-radius: 3px; padding: 1px 5px; color: var(--dim); }
+.doc { width: 12px; height: 15px; border: 1.5px solid var(--accent); border-radius: 2px; }
+#scoreBtn { color: var(--text); font-weight: 600; }
+#scoreBtn:hover { border-color: var(--accent); }
+#unmuteBtn { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+#status { font-family: var(--mono); font-size: 12px; color: var(--dim); min-height: 1.5em; }
