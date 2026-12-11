@@ -500,12 +500,17 @@
             <button type="button" class="primary" id="sessStart">모두 함께 시작 · 녹음</button>
             <button type="button" id="sessStop">모두 정지</button>
           </div>
+          <div class="lrow">
+            <button type="button" id="soloRec" title="먼저 녹음된 트랙을 들으며 나 혼자 한 트랙 더 녹음">혼자 쌓기 녹음</button>
+            <button type="button" id="talkBtn" title="테이크 사이에 서로 말하고 듣기">💬 대화 켜기</button>
+            <span class="cap" id="talkState" style="align-self:center;letter-spacing:0;text-transform:none"></span>
+          </div>
           <button type="button" id="sessApply" class="ghost">지금 곡·설정을 방 전체에 적용</button>
           <button type="button" id="retryUp" class="ghost" hidden>업로드 다시 시도</button>
           <div class="sess-msg" id="sessMsg" role="status" aria-live="polite"></div>
           <div class="hr"></div>
           <div class="lib-h"><h2>트랙 믹서</h2><span class="cap" id="trackCount">Tracks · 0</span></div>
-          <label class="chk"><input type="checkbox" id="mixOn"> 영상 재생할 때 트랙 함께 듣기</label>
+          <label class="chk"><input type="checkbox" id="mixOn"> 재생·녹음할 때 트랙 함께 듣기</label>
           <div>
             <div class="cap lbl"><label for="vidVol">Video · 유튜브 소리</label><b id="vidVolV"></b></div>
             <input type="range" id="vidVol" min="0" max="100" step="1" value="100">
@@ -1768,6 +1773,7 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
     $('sessClock').textContent = S.clockRtt < 0 ? '시계 맞추는 중…' : '시계 오차 ±' + Math.max(1, Math.round(S.clockRtt / 2)) + 'ms';
     $('micBtn').textContent = R.node ? '마이크 끄기' : '마이크 켜기';
     $('retryUp').hidden = !S.pendingUpload;
+    $('talkBtn').textContent = T.on ? '💬 대화 끄기' : '💬 대화 켜기';
     renderMembers(); renderTracks();
   }
   function renderRooms() {
@@ -1802,7 +1808,7 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
       const nm = document.createElement('b'); nm.textContent = (p && p.name) || m.name || '참여자';
       const sub = document.createElement('span');
       const inst = (p && p.inst != null ? p.inst : m.instrument) || '';
-      sub.textContent = [m.user_id === S.row.host_id ? '방장' : '', inst, p ? (p.mic ? '🎙 ' : '') + (p.status || '') : '오프라인'].filter(Boolean).join(' · ');
+      sub.textContent = [m.user_id === S.row.host_id ? '방장' : '', inst, p ? (p.talk ? '💬 ' : '') + (p.mic ? '🎙 ' : '') + (p.status || '') : '오프라인'].filter(Boolean).join(' · ');
       li.append(dot, nm, sub);
       if (m.user_id === me) li.classList.add('me');
       ul.appendChild(li);
@@ -1811,7 +1817,7 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
   function setMyStatus(s) { S.status = s; presenceTrack(); }
   function presenceTrack() {
     if (!S.ch || !cloud.user) return;
-    S.ch.track({ name: userName(cloud.user), inst: $('sessInst').value.trim(), mic: !!R.node, status: S.status }).catch(() => {});
+    S.ch.track({ name: userName(cloud.user), inst: $('sessInst').value.trim(), mic: !!R.node, talk: T.on, status: S.status }).catch(() => {});
   }
 
   // ----- 서버 시계 맞추기: 왕복 시간이 가장 짧은 측정값 사용 -----
@@ -1874,6 +1880,8 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
     if (S.ch) { try { await sb().removeChannel(S.ch); } catch (e) {} }
     S.ch = null; S.sid = null; S.row = null; S.members = []; S.tracks = []; S.online = {}; S.pendingUpload = null; S.armed = null;
     M.buf.clear(); M.gains.clear(); M.solo.clear(); M.loading.clear();
+    M.on = false; M.userSet = false; $('mixOn').checked = false;
+    talkOff();
     setRoomParam('');
     if (!quiet) { sessRender(); sessMsg(''); loadRooms(); }
   }
@@ -1911,7 +1919,8 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
       .on('postgres_changes', { event: '*', schema: 'public', table: 'session_members', filter: 'session_id=eq.' + sid }, () => loadMembers())
       .on('broadcast', { event: 'take' }, m => onTake(m.payload))
       .on('broadcast', { event: 'stop' }, m => onStopSignal(m.payload))
-      .on('presence', { event: 'sync' }, () => { if (S.ch) { S.online = S.ch.presenceState(); renderMembers(); } })
+      .on('broadcast', { event: 'rtc' }, m => onRtc(m.payload))
+      .on('presence', { event: 'sync' }, () => { if (S.ch) { S.online = S.ch.presenceState(); renderMembers(); talkSync(); } })
       .subscribe(st => {
         if (st !== 'SUBSCRIBED' || S.sid !== sid) return;
         presenceTrack();
@@ -1976,7 +1985,11 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
   function onTake(p) {
     if (!S.sid || !p || !(p.take > S.handledTake)) return;
     S.handledTake = p.take;
-    const lead = (Date.parse(p.start_at) - S.clockOff - Date.now()) / 1000;
+    runTake(p.take, (Date.parse(p.start_at) - S.clockOff - Date.now()) / 1000, false);
+  }
+  // solo: 혼자 쌓기 녹음 (다른 사람과 동시에 시작하지 않음)
+  function runTake(take, lead, solo) {
+    const p = { take };
     if (!ready) { sessMsg('영상이 준비되지 않아 테이크 ' + p.take + '에 못 들어갔어요.'); return; }
     if (lead < 0.25) { sessMsg('시작 신호가 늦게 도착해 테이크 ' + p.take + '는 건너뜁니다 (네트워크 확인).'); return; }
     if (R.rec) recAbort();
@@ -1984,14 +1997,22 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
     mixHalt();
     try { player.setPlaybackRate(1); } catch (e) {}
     try { player.pauseVideo(); player.seekTo(getStart(), true); } catch (e) {}
-    const recOn = $('recWant').checked && !!R.node;
+    const recOn = (solo || $('recWant').checked) && !!R.node;
     if (recOn) recBegin(p.take);
     const t = startCount(lead, { rate1: true });
     if (!t) { if (R.rec) recAbort(); return; }
     if (R.rec) { R.rec.t0 = t.t0; R.rec.tDown = t.tDown; }
     if (ctx && ctx.state !== 'running') sessMsg('소리가 꺼져 있어요 — 화면을 한 번 누르세요.');
-    else sessMsg('테이크 ' + p.take + ' — ' + lead.toFixed(1) + '초 뒤 카운트 시작' + (recOn ? ' · 녹음 중' : $('recWant').checked ? ' · 마이크가 꺼져 있어 녹음 안 함' : ''));
+    else sessMsg((solo ? '혼자 쌓기 녹음' : '테이크 ' + p.take) + ' — ' + lead.toFixed(1) + '초 뒤 카운트 시작' + (recOn ? ' · 녹음 중' : $('recWant').checked ? ' · 마이크가 꺼져 있어 녹음 안 함' : '')
+      + (M.on && M.buf.size ? ' · 기존 트랙 ' + M.buf.size + '개 함께 들림' : ''));
     setMyStatus(recOn ? '녹음 중' : '함께 재생');
+  }
+  function soloTake() {
+    audio();
+    if (!R.node) return sessMsg('먼저 마이크를 켜세요.');
+    if (R.rec || counting) return sessMsg('이미 진행 중입니다.');
+    if (S.row.state === 'recording') return sessMsg('방 전체 테이크가 진행 중이에요.');
+    runTake(Math.max(1, S.row.take), 1.0, true);
   }
   function onStopSignal(p) {
     if (R.rec && (!p || R.rec.take <= p.take)) recStop();
@@ -2207,6 +2228,7 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
       const ids = new Set(S.tracks.map(t => t.id));
       [...M.buf.keys()].forEach(k => { if (!ids.has(k)) { M.buf.delete(k); const g = M.gains.get(k); if (g) { g.disconnect(); M.gains.delete(k); } } });
       [...M.solo].forEach(k => { if (!ids.has(k)) M.solo.delete(k); });
+      if (S.tracks.length && !M.on && !M.userSet) { M.on = true; $('mixOn').checked = true; } // 먼저 녹음된 트랙을 들으며 연주
       renderTracks(true);
       if (M.on) loadBuffers();
     }).catch(e => sessMsg('트랙 목록 오류: ' + errText(e)));
@@ -2343,6 +2365,107 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
     renderTracks(false);
   }
 
+  // ----- 대화(토크백): 테이크 사이에 서로 말하고 듣기 (WebRTC, 1:1 연결을 사람 수만큼) -----
+  // 지연이 있어 연주용이 아니라 대화용. 카운트·녹음·합주 재생 중에는 자동으로 잠시 꺼집니다.
+  const T = { on: false, stream: null, peers: new Map(), hold: false };
+  const RTC_CFG = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+  const myId = () => cloud.user && cloud.user.id;
+  function rtcSend(to, msg) { if (S.ch) S.ch.send({ type: 'broadcast', event: 'rtc', payload: Object.assign({ from: myId(), to }, msg) }); }
+  function peerClose(id) {
+    const p = T.peers.get(id); if (!p) return;
+    T.peers.delete(id);
+    try { p.pc.close(); } catch (e) {}
+    if (p.el) { p.el.srcObject = null; p.el.remove(); }
+  }
+  function peerMake(id) {
+    peerClose(id);
+    const pc = new RTCPeerConnection(RTC_CFG), p = { pc, el: null, cand: [] };
+    T.peers.set(id, p);
+    T.stream.getTracks().forEach(t => pc.addTrack(t, T.stream));
+    pc.onicecandidate = e => { if (e.candidate) rtcSend(id, { type: 'cand', cand: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
+    pc.ontrack = e => {
+      if (!p.el) { p.el = document.createElement('audio'); p.el.autoplay = true; p.el.style.display = 'none'; document.body.appendChild(p.el); }
+      p.el.srcObject = e.streams[0]; p.el.muted = T.hold;
+      p.el.play().catch(() => {});
+    };
+    pc.onconnectionstatechange = () => {
+      if (T.peers.get(id) !== p) return;
+      if (pc.connectionState === 'failed') { peerClose(id); setTimeout(talkSync, 2000); sessMsg('대화 연결이 끊겨 다시 시도합니다 (일부 네트워크에서는 연결이 안 될 수 있어요).'); }
+      renderTalk();
+    };
+    return p;
+  }
+  // 아이디가 작은 쪽이 먼저 연결을 제안
+  function talkSync() {
+    if (!T.on || !S.sid) return;
+    const me = myId(), want = new Set();
+    Object.keys(S.online).forEach(id => { if (id !== me && (S.online[id] || []).some(m => m.talk)) want.add(id); });
+    [...T.peers.keys()].forEach(id => { if (!want.has(id)) peerClose(id); });
+    want.forEach(id => {
+      if (T.peers.has(id) || !(me < id)) return;
+      const p = peerMake(id);
+      p.pc.createOffer().then(o => p.pc.setLocalDescription(o)).then(() => rtcSend(id, { type: 'offer', sdp: p.pc.localDescription.sdp })).catch(() => peerClose(id));
+    });
+    renderTalk();
+  }
+  async function onRtc(m) {
+    if (!m || m.to !== myId() || !T.on || !T.stream) return;
+    try {
+      if (m.type === 'offer') {
+        const p = peerMake(m.from);
+        await p.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+        await p.pc.setLocalDescription(await p.pc.createAnswer());
+        rtcSend(m.from, { type: 'answer', sdp: p.pc.localDescription.sdp });
+        return;
+      }
+      const p = T.peers.get(m.from); if (!p) return;
+      if (m.type === 'answer') {
+        await p.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+        for (const c of p.cand.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
+      } else if (m.type === 'cand') {
+        if (p.pc.remoteDescription) await p.pc.addIceCandidate(m.cand).catch(() => {}); else p.cand.push(m.cand);
+      }
+    } catch (e) { log('rtc ' + errText(e)); }
+  }
+  function renderTalk() {
+    const n = [...T.peers.values()].filter(p => p.pc.connectionState === 'connected').length;
+    $('talkState').textContent = !T.on ? '' : T.hold ? '연주 중 — 대화 잠시 꺼짐' : n ? n + '명과 연결됨' : '상대가 [대화 켜기]를 누르면 연결돼요';
+  }
+  async function talkOn() {
+    if (!window.RTCPeerConnection || !navigator.mediaDevices) throw new Error('이 브라우저는 대화를 지원하지 않습니다');
+    // 대화용 마이크: 녹음용과 달리 에코 제거·잡음 제거를 켬
+    T.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    T.on = true; talkHoldSet(T.hold);
+    presenceTrack(); talkSync(); listMics();
+  }
+  function talkOff() {
+    if (!T.on && !T.stream) return;
+    T.on = false;
+    [...T.peers.keys()].forEach(peerClose);
+    try { T.stream && T.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    T.stream = null;
+    presenceTrack(); renderTalk();
+  }
+  function talkHoldSet(h) {
+    T.hold = h;
+    if (T.stream) T.stream.getAudioTracks().forEach(t => { t.enabled = !h; });
+    T.peers.forEach(p => { if (p.el) p.el.muted = h; });
+    renderTalk();
+  }
+  setInterval(function () {
+    if (!T.on) return;
+    const h = counting || !!R.rec || !!(S.row && S.row.state === 'recording' && isPlaying());
+    if (h !== T.hold) talkHoldSet(h);
+  }, 250);
+  $('talkBtn').addEventListener('click', function () {
+    if (T.on) { talkOff(); sessRender(); return; }
+    this.disabled = true;
+    talkOn().then(() => sessMsg('대화 켬 — 테이크 사이에 서로 말할 수 있어요. 연주 중에는 자동으로 꺼집니다.'))
+      .catch(e => { talkOff(); sessMsg('대화를 켜지 못했습니다: ' + (e && e.name === 'NotAllowedError' ? '브라우저에서 마이크 권한을 허용하세요' : errText(e))); })
+      .finally(() => { this.disabled = false; sessRender(); });
+  });
+  $('soloRec').addEventListener('click', soloTake);
+
   // ----- 버튼 -----
   $('sessCreate').addEventListener('click', () => { createRoom(); });
   $('sessJoinForm').addEventListener('submit', ev => { ev.preventDefault(); audio(); joinByCode($('sessJoinCode').value); });
@@ -2386,7 +2509,7 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
   });
   $('retryUp').addEventListener('click', () => { uploadPending(); });
   $('mixOn').addEventListener('change', function () {
-    M.on = this.checked;
+    M.on = this.checked; M.userSet = true;
     if (M.on) { audio(); loadBuffers(); } else mixHalt();
     renderTracks(false);
   });
@@ -2399,7 +2522,7 @@ const SUPABASE_ANON_KEY = '';  // 예: 'eyJhbGciOi...' (공개용 키 — 보안
   $('sessLat').addEventListener('change', function () { try { localStorage.setItem('countin-rec-latency', this.value); } catch (e) {} });
 
   async function sessOnAuth(user) {
-    if (!user) { if (S.sid) await leaveRoom(true); if (R.node) micOff(); S.rooms = []; S.wantCode = roomCodeFromUrl(); sessRender(); return; }
+    if (!user) { if (S.sid) await leaveRoom(true); talkOff(); if (R.node) micOff(); S.rooms = []; S.wantCode = roomCodeFromUrl(); sessRender(); return; }
     loadRooms();
     const code = S.wantCode || roomCodeFromUrl();
     S.wantCode = '';
