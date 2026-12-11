@@ -1,0 +1,81 @@
+// ---------- 설정 칸 (BPM · 박 수 · 시작 위치 · 싱크 …) 읽기 / 저장 ----------
+import { $, el } from '../lib/dom';
+import { emit } from '../lib/bus';
+import { clamp, parseTime } from '../lib/util';
+import { yt } from '../state';
+import type { SongSettings } from '../types';
+
+const KEY = 'countin-player-v1';
+const FIELDS = ['url', 'bpm', 'beatsN', 'start', 'offset', 'vol', 'scoreUrl', 'bar'] as const;
+
+export function save(): void {
+  try {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        url: el.url.value,
+        bpm: el.bpm.value,
+        beatsN: el.beatsN.value,
+        start: el.start.value,
+        offset: el.offset.value,
+        vol: el.vol.value,
+        scoreUrl: el.scoreUrl.value,
+        bar: el.bar.value,
+      }),
+    );
+  } catch {}
+}
+function restore(): void {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!s) return;
+    for (const k of FIELDS) if (s[k] != null) el[k].value = s[k];
+  } catch {}
+}
+
+// ---------- 값 읽기 ----------
+export const getBpm = (): number => clamp(parseFloat(el.bpm.value) || 100, 30, 300);
+/** 유튜브 재생 속도 */
+export function getRate(): number {
+  try {
+    const p = yt.player;
+    return (p && p.getPlaybackRate && p.getPlaybackRate()) || 1;
+  } catch {
+    return 1;
+  }
+}
+/** 유튜브 재생 속도에 맞춘 실제 카운트 템포 (원곡 BPM × 재생 속도) */
+export const getEffBpm = (): number => clamp(getBpm() * getRate(), 10, 600);
+export function updateEff(): void {
+  const r = getRate();
+  $('effBpm').textContent = Math.abs(r - 1) > 0.001 ? '→ 카운트 ' + Math.round(getBpm() * r) + ' BPM (' + r + '배속)' : '';
+}
+export const getBeats = (): number => clamp(parseInt(el.beatsN.value, 10) || 4, 1, 16);
+export const getOffset = (): number => clamp(parseFloat(el.offset.value) || 0, -1000, 1000);
+export const getStart = (): number => Math.max(0, parseTime(el.start.value));
+export const getBar = (): number => {
+  const v = parseInt(el.bar.value, 10);
+  return Number.isFinite(v) ? clamp(v, 0, 9999) : 1;
+};
+
+export const curSettings = (): SongSettings => ({
+  bpm: getBpm(),
+  beats: getBeats(),
+  start: getStart(),
+  offset: getOffset(),
+  score: el.scoreUrl.value.trim(),
+  bar: getBar(),
+});
+
+/** 설정이 바뀌었을 때: 저장 → 저장한 곡에도 반영 → 표시 갱신 */
+export function onSettings(): void {
+  save();
+  emit('settings:change');
+  updateEff();
+}
+
+export function initSettings(): void {
+  restore();
+  (['bpm', 'beatsN', 'start', 'offset', 'vol', 'scoreUrl', 'bar'] as const).forEach((k) => el[k].addEventListener('change', onSettings));
+  el.bpm.addEventListener('input', updateEff);
+}

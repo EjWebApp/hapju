@@ -1,43 +1,137 @@
 /* ---------- 노트북/PC: 한 화면에 맞추기 ---------- */
 @media (min-width: 1000px) {
-  body { height: 100svh; overflow: hidden; }
-  .app { height: 100svh; min-height: 0; padding: 20px 28px 20px; gap: 16px; }
-  .cols { flex: 1; min-height: 0; flex-wrap: nowrap; align-items: stretch; }
-  .left { flex: 1 1 auto; }
-  .right { flex: 0 0 380px; overflow-y: auto; padding-right: 4px; }
+  body {
+    height: 100svh;
+    overflow: hidden;
+  }
+  .app {
+    height: 100svh;
+    min-height: 0;
+    padding: 20px 28px 20px;
+    gap: 16px;
+  }
+  .cols {
+    flex: 1;
+    min-height: 0;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .left {
+    flex: 1 1 auto;
+  }
+  .right {
+    flex: 0 0 380px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
   /* 영상 외 요소 높이(--chrome)만큼 빼고 남는 높이에 맞춰 16:9 너비 계산 */
-  .stage { --chrome: 350px; width: min(100%, calc((100svh - var(--chrome) - var(--sx)) * 16 / 9)); min-width: 320px; }
+  .stage {
+    --chrome: 350px;
+    width: min(100%, calc((100svh - var(--chrome) - var(--sx)) * 16 / 9));
+    min-width: 320px;
+  }
 }
 @media (min-width: 1000px) and (max-height: 820px) {
-  :root { --led-h: 34px; --btn-h: 50px; }
-  .app { padding: 14px 24px; gap: 12px; }
-  header { padding-bottom: 10px; }
-  .bars i { height: 22px; } .logo { font-size: 18px; }
-  #url { padding: 9px 0; }
-  .left { gap: 10px; }
-  .stage { --chrome: 290px; }
-  .card { padding: 14px; gap: 12px; }
-  #bpm { font-size: 46px; } #tap { width: 64px; height: 64px; }
+  :root {
+    --led-h: 34px;
+    --btn-h: 50px;
+  }
+  .app {
+    padding: 14px 24px;
+    gap: 12px;
+  }
+  header {
+    padding-bottom: 10px;
+  }
+  .bars i {
+    height: 22px;
+  }
+  .logo {
+    font-size: 18px;
+  }
+  #url {
+    padding: 9px 0;
+  }
+  .left {
+    gap: 10px;
+  }
+  .stage {
+    --chrome: 290px;
+  }
+  .card {
+    padding: 14px;
+    gap: 12px;
+  }
+  #bpm {
+    font-size: 46px;
+  }
+  #tap {
+    width: 64px;
+    height: 64px;
+  }
 }
 @media (min-width: 1000px) and (max-height: 620px) {
-  .sub { display: none; }
-  .stage { --chrome: 270px; }
+  .sub {
+    display: none;
+  }
+  .stage {
+    --chrome: 270px;
+  }
 }
 
 /* ---------- 태블릿/모바일 ---------- */
 @media (max-width: 999px) {
-  .stage { width: min(100%, calc((100svh - 260px - var(--sx)) * 16 / 9)); min-width: min(100%, 280px); }
+  .stage {
+    width: min(100%, calc((100svh - 260px - var(--sx)) * 16 / 9));
+    min-width: min(100%, 280px);
+  }
 }
 @media (max-width: 600px) {
-  :root { --led-h: 36px; --btn-h: 52px; }
-  .app { padding: 14px 14px 28px; gap: 14px; }
-  header { padding-bottom: 10px; }
-  .logo { font-size: 18px; } .bars i { height: 22px; }
-  .stage { width: 100%; min-width: 0; }
-  .controls .go { flex: 1 1 100%; min-width: 0; }
-  .controls button:not(.go) { flex: 1 1 0; padding: 0 8px; gap: 6px; font-size: 13px; }
-  .controls .key { display: none; }
-  .card { padding: 14px; }
-  .song { flex-wrap: wrap; } .song .open { flex-basis: 100%; }
-  .song select { max-width: none; flex: 1; }
+  :root {
+    --led-h: 36px;
+    --btn-h: 52px;
+  }
+  .app {
+    padding: 14px 14px 28px;
+    gap: 14px;
+  }
+  header {
+    padding-bottom: 10px;
+  }
+  .logo {
+    font-size: 18px;
+  }
+  .bars i {
+    height: 22px;
+  }
+  .stage {
+    width: 100%;
+    min-width: 0;
+  }
+  .controls .go {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .controls button:not(.go) {
+    flex: 1 1 0;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .controls .key {
+    display: none;
+  }
+  .card {
+    padding: 14px;
+  }
+  .song {
+    flex-wrap: wrap;
+  }
+  .song .open {
+    flex-basis: 100%;
+  }
+  .song select {
+    max-width: none;
+    flex: 1;
+  }
 }
