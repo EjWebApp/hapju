@@ -5,6 +5,11 @@ export default defineConfig({
   base: './',
   server: { port: 8000, strictPort: false },
   preview: { port: 8000 },
-  build: { target: 'es2022', sourcemap: true },
+  build: {
+    target: 'es2022',
+    sourcemap: true,
+    // 악보 엔진(OSMD, 약 1.1MB)은 악보 파일을 열 때만 따로 불러오므로 경고 한도를 그에 맞춤
+    chunkSizeWarningLimit: 1200,
+  },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 });

@@ -1,5 +1,6 @@
 -- countin — Supabase 스키마
--- Supabase 대시보드 → SQL Editor 에 이 파일 전체를 붙여 넣고 [Run] 하세요. (여러 번 실행해도 안전)
+-- 적용: `npx supabase db push` (Supabase CLI) 또는 대시보드 SQL Editor 에 붙여 넣고 [Run]. 여러 번 실행해도 안전합니다.
+-- 스키마를 바꿀 때는 이 파일을 고치지 말고 새 마이그레이션 파일(YYYYMMDDHHMMSS_설명.sql)을 추가하세요.
 --
 -- 테이블
 --   libraries        사용자별 내 노래(폴더·곡)            — 본인만
