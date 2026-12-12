@@ -109,6 +109,8 @@ export function renderMetro(): void {
   $('metroBtn').setAttribute('aria-selected', String(app.metro));
   $('ytTab').setAttribute('aria-selected', String(!app.metro));
   $('loadForm').hidden = app.metro;
+  // 내 노래(유튜브 곡 저장)는 유튜브 영상 탭에서만
+  $('libCard').hidden = app.metro;
   if (!metroPlaying())
     $('metroInfo').textContent = Math.round(getBpm()) + ' BPM · ' + getBeats() + '박' + (met.pos > 0.05 ? ' · ' + fmtTime(met.pos) + ' 에서 멈춤' : '');
 }

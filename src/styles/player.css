@@ -3,7 +3,8 @@
   display: flex;
   gap: 8px;
 }
-#loadForm[hidden] {
+#loadForm[hidden],
+#libCard[hidden] {
   display: none;
 }
 /* 모드 탭: 유튜브 영상 / 메트로놈 */

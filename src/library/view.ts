@@ -159,10 +159,10 @@ export function renderLib(): void {
   const ul = $('songs');
   ul.textContent = '';
   const list = lib.songs.filter((s) => (app.selFolder === 'all' ? true : app.selFolder === 'none' ? !s.folderId : s.folderId === app.selFolder));
-  if (!list.length) {
+  if (!list.length && lib.songs.length) {
     const d = document.createElement('li');
     d.className = 'empty';
-    d.textContent = lib.songs.length ? '이 폴더에는 저장한 노래가 없습니다.' : '링크를 불러온 뒤 [현재 곡 저장]을 누르면 여기에 쌓입니다.';
+    d.textContent = '이 폴더에는 저장한 노래가 없습니다.';
     ul.appendChild(d);
   }
   list.forEach((s) => {

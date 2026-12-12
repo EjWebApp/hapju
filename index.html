@@ -274,7 +274,7 @@
             </div>
           </section>
 
-          <section class="card" aria-label="내 노래">
+          <section class="card" id="libCard" aria-label="내 노래">
             <div class="lib-h">
               <h2>내 노래</h2>
               <span class="cap" id="setCount">Setlist · 0</span>
@@ -301,10 +301,14 @@
           </section>
 
           <div class="hint">
-            <div class="keys">
-              <span><kbd>SPACE</kbd> 시작 / 정지</span>
-              <span><kbd>SPACE×2</kbd> 처음 위치</span>
-              <span><kbd>R</kbd> / <kbd>HOME</kbd> 시작 위치</span>
+            <button type="button" class="info-btn" popovertarget="keysPop" aria-label="단축키 안내" title="단축키 안내">i</button>
+            <div class="keys-pop" id="keysPop" popover>
+              <h3>단축키</h3>
+              <div class="keys">
+                <span><kbd>SPACE</kbd> 시작 / 정지</span>
+                <span><kbd>SPACE×2</kbd> 처음 위치</span>
+                <span><kbd>R</kbd> / <kbd>HOME</kbd> 시작 위치</span>
+              </div>
             </div>
             영상이 박자보다 늦게 시작하면 싱크 보정을 음수(예: -80)로, 빠르면 양수로 맞추세요.
           </div>

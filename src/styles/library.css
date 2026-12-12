@@ -297,13 +297,48 @@ body.guest .acct .guest-only {
   line-height: 1.8;
   padding: 0 4px;
 }
+.info-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--dim);
+  font: italic 600 11px/1 Georgia, serif;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.info-btn:hover {
+  color: var(--text);
+  border-color: var(--dim2);
+}
+.keys-pop {
+  margin: auto;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+}
+.keys-pop::backdrop {
+  background: rgba(0, 0, 0, 0.15);
+}
+.keys-pop h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--text);
+}
 .keys {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin-bottom: 6px;
+  flex-direction: column;
+  gap: 8px;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 kbd {
   border: 1px solid var(--line2);
