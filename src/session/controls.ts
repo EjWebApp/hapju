@@ -69,20 +69,10 @@ export function initSessionControls(): void {
     audio();
     joinByCode($input('sessJoinCode').value);
   });
-  // 혼자 시험할 수 있게 가짜 참여자(bot.html)를 새 창으로 띄움.
-  // 개발 서버에서는 항상, 배포한 사이트에서는 주소에 ?bot 을 붙여 한 번 열면 이 브라우저에서 계속 보임 (?bot=0 으로 끔)
-  let botOn = import.meta.env.DEV;
-  try {
-    const flag = new URLSearchParams(location.search).get('bot');
-    if (flag != null) localStorage.setItem('hapju-bot-btn', flag === '0' ? '' : '1');
-    botOn = botOn || localStorage.getItem('hapju-bot-btn') === '1';
-  } catch {}
-  if (botOn) {
-    $('sessBot').hidden = false;
-    $('sessBot').addEventListener('click', () => {
-      if (S.row) window.open('bot.html?room=' + S.row.code, 'hapju-bot', 'width=700,height=720');
-    });
-  }
+  // 혼자 시험할 수 있게 가짜 참여자(bot.html)를 새 창으로 띄움
+  $('sessBot').addEventListener('click', () => {
+    if (S.row) window.open('bot.html?room=' + S.row.code, 'hapju-bot', 'width=700,height=720');
+  });
   $('sessCopy').addEventListener('click', function () {
     if (!S.row) return;
     const link = inviteLink(),
