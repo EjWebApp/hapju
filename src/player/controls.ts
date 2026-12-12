@@ -97,6 +97,8 @@ export function initControls(): void {
 
 export function initKeyboard(): void {
   document.addEventListener('keydown', function (e) {
+    // 초대받은 참여자는 방장이 재생을 정하므로 단축키를 쓰지 않습니다.
+    if (document.body.classList.contains('guest')) return;
     if ((e.code === 'KeyR' || e.code === 'Home') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (isTextField(e.target)) return;
       e.preventDefault();

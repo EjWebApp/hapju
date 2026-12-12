@@ -18,6 +18,7 @@ const roomTitle = (r: SessionRow): string => {
 
 export function sessRender(): void {
   const inRoom = !!S.sid;
+  document.body.classList.toggle('guest', inRoom && !S.isHost);
   $('sessCreate').textContent = app.metro ? '메트로놈으로 방 만들기' : '지금 곡으로 방 만들기';
   $('vidVolRow').hidden = app.metro;
   $('sessOut').hidden = inRoom;

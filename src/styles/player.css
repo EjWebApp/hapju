@@ -215,6 +215,37 @@
   box-shadow: 0 0 24px #2f5bff88;
 }
 
+/* 초대받아 들어온 참여자(방장 아님)는 재생을 직접 조작하지 않습니다 */
+body.guest .beats,
+body.guest #go,
+body.guest #pause,
+body.guest #rewind,
+body.guest #scoreBtn,
+body.guest #sheetBtn,
+body.guest .hint .keys,
+/* 설정 카드 · 내 노래 카드 · 아래 안내문 */
+body.guest .right > section.card[aria-label='설정'],
+body.guest .right > section.card[aria-label='내 노래'],
+body.guest .right > .hint,
+/* 합주방 카드: 대화 켜기만 남김 */
+body.guest #soloRec,
+body.guest #sessIn > .chk:has(#recWant),
+body.guest #sessIn .lrow:has(> #sessStop),
+body.guest #sessIn .lrow:has(> #liveBtn),
+body.guest #liveOpts,
+body.guest #sessApply,
+body.guest #retryUp,
+body.guest #sessMsg,
+body.guest #sessIn > .hr,
+body.guest #sessIn > .lib-h,
+body.guest #sessIn > .chk:has(#mixOn),
+body.guest #vidVolRow,
+body.guest #tracks,
+body.guest #mixDown,
+body.guest #sessIn > .foot {
+  display: none !important;
+}
+
 /* ---------- 재생 버튼 ---------- */
 .controls {
   display: flex;
