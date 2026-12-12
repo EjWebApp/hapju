@@ -69,6 +69,13 @@ export function initSessionControls(): void {
     audio();
     joinByCode($input('sessJoinCode').value);
   });
+  // 개발 서버에서만: 혼자 시험할 수 있게 가짜 참여자(bot.html)를 새 창으로 띄움
+  if (import.meta.env.DEV) {
+    $('sessBot').hidden = false;
+    $('sessBot').addEventListener('click', () => {
+      if (S.row) window.open('bot.html?room=' + S.row.code, 'hapju-bot', 'width=700,height=720');
+    });
+  }
   $('sessCopy').addEventListener('click', function () {
     if (!S.row) return;
     const link = inviteLink(),

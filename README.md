@@ -55,6 +55,16 @@ public/                 그대로 복사되는 파일 (예전 주소 countin-pla
 
 아래층 모듈(player, library …)이 화면을 다시 그려야 할 때는 직접 부르지 않고 `lib/bus.ts`의 이벤트(`emit('lib:render')` 등)로 알립니다.
 
+### 혼자 합주방 시험하기 — 테스트 봇
+
+`npm run dev` 로 띄운 앱에서 방에 들어가면 **[🤖 테스트 봇]** 버튼이 보입니다 (개발 서버에서만). 누르면 새 창(`bot.html?room=코드`)에 가짜 참여자가 뜹니다.
+
+- 처음 한 번: Supabase 대시보드 → Authentication → Sign In / Providers → **Allow anonymous sign-ins** 켜기 (봇은 익명 계정으로 들어옵니다)
+- 봇 창에서 [봇 들여보내기] → 참여자 목록에 `테스트 봇` 이 나타나고, 실시간 합주를 켜면 연결됩니다
+- [모두 함께 시작]을 누르면 봇이 카운트 뒤 박자마다 "뚱" 소리를 연주하고, 정지하면 그 소리를 트랙으로 올립니다 → 동시 시작 · 실시간 지연 · 믹서 싱크 확인
+- `늦게 시작` / `박자 밀림` 으로 연주 순서 보정과 믹서의 싱크(ms) 조절을 시험할 수 있고, `bot.html?room=코드&n=2` 로 봇을 더 띄울 수 있습니다
+- 코드는 `src/bot/bot.ts` — 배포 빌드(`dist/`)에는 들어가지 않습니다
+
 ## 배포
 
 `npm run build` 로 만든 `dist/` 폴더를 정적 호스팅(Vercel · Netlify · Cloudflare Pages · GitHub Pages 등)에 올리면 됩니다.

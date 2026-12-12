@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>합주 테스트 봇</title>
+    <link rel="icon" href="/favicon.svg" />
+    <style>
+      body {
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        max-width: 640px;
+        margin: 24px auto;
+        padding: 0 16px;
+        background: #14161a;
+        color: #e8eaed;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+        margin: 10px 0;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: 1px solid #3a3f47;
+        background: #1f2329;
+        color: inherit;
+      }
+      input[type='number'] {
+        width: 80px;
+      }
+      #code {
+        width: 110px;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+      }
+      button {
+        cursor: pointer;
+        background: #2d6cdf;
+        border-color: #2d6cdf;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      #state {
+        font-weight: 600;
+      }
+      #log {
+        background: #0d0f12;
+        border-radius: 6px;
+        padding: 10px;
+        height: 300px;
+        overflow: auto;
+        white-space: pre-wrap;
+        font:
+          12px/1.5 ui-monospace,
+          monospace;
+      }
+      .cap {
+        color: #9aa0a6;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🤖 합주 테스트 봇</h1>
+    <p class="cap">
+      개발용 가짜 참여자입니다. 방에 들어가 박자마다 "뚱" 소리를 연주하고(실시간 합주), 테이크가 끝나면 그 소리를 트랙으로 올립니다. 이 탭은 닫지 말고 따로 띄워
+      두세요.
+    </p>
+    <div class="row">
+      <label>방 코드 <input id="code" maxlength="6" autocomplete="off" /></label>
+      <button type="button" id="join">봇 들여보내기</button>
+      <button type="button" id="leave" hidden>봇 내보내기</button>
+    </div>
+    <div class="row">
+      <label>
+        연주 순서
+        <select id="ord">
+          <option>1</option>
+          <option>2</option>
+          <option>3</option>
+          <option>4</option>
+        </select>
+      </label>
+      <label title="실시간 합주에서 봇이 알리는 '반주를 늦춘 양'. 봇은 실제로 이만큼 늦게 연주합니다."
+        >늦게 시작(ms) <input id="shift" type="number" value="0" step="10"
+      /></label>
+      <label title="박자를 못 맞추는 사람 흉내: 알리지 않고 이만큼 늦게 연주합니다. 믹서의 싱크 보정을 시험할 때 쓰세요.">
+        박자 밀림(ms) <input id="sloppy" type="number" value="0" step="10" />
+      </label>
+    </div>
+    <div class="row">
+      <label><input id="upload" type="checkbox" checked /> 테이크가 끝나면 트랙 올리기</label>
+      <label><input id="idle" type="checkbox" /> 대기 중에도 1초마다 소리 내기</label>
+      <label><input id="monitor" type="checkbox" /> 이 탭에서도 듣기</label>
+    </div>
+    <p id="state">대기</p>
+    <div id="log" aria-live="polite"></div>
+    <script type="module" src="/src/bot/bot.ts"></script>
+  </body>
+</html>
