@@ -10,7 +10,11 @@ import { joinByCode } from './room';
 import { R, S, T } from './state';
 
 /** 방 이름: 곡 제목, 메트로놈 방이면 템포 */
-const roomTitle = (r: SessionRow): string => r.title || r.vid || '메트로놈 ' + Math.round(r.bpm) + ' BPM';
+const roomTitle = (r: SessionRow): string => {
+  if (r.title || r.vid) return r.title || r.vid!;
+  const bpm = Math.round(Number(r.bpm));
+  return Number.isFinite(bpm) && bpm > 0 ? '메트로놈 ' + bpm + ' BPM' : '메트로놈';
+};
 
 export function sessRender(): void {
   const inRoom = !!S.sid;
@@ -29,7 +33,7 @@ export function sessRender(): void {
         ? S.wantCode
           ? '로그인하면 방 ' + S.wantCode + ' 에 들어갑니다.'
           : '로그인하면 방을 만들거나 코드로 참여할 수 있어요.'
-        : '곡을 불러오거나 [메트로놈]을 켠 뒤 방을 만들고, 초대 링크나 코드를 함께할 사람에게 보내세요.';
+        : '';
     renderRooms();
     return;
   }
@@ -52,25 +56,16 @@ function renderRooms(): void {
   ul.textContent = '';
   S.rooms.forEach((r) => {
     const li = document.createElement('li');
-    li.className = 'song';
+    li.className = 'room';
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'open';
-    const img = document.createElement('img');
-    img.loading = 'lazy';
-    img.alt = '';
-    if (r.vid) img.src = 'https://i.ytimg.com/vi/' + r.vid + '/mqdefault.jpg';
-    else img.style.visibility = 'hidden';
-    const txt = document.createElement('span');
-    txt.className = 'txt';
     const t = document.createElement('span');
     t.className = 't';
     t.textContent = roomTitle(r);
     const m = document.createElement('span');
     m.className = 'm';
-    m.textContent = r.code + (r.host_id === (cloud.user && cloud.user.id) ? ' · 내가 방장' : '') + ' · 테이크 ' + r.take;
-    txt.append(t, m);
-    b.append(img, txt);
+    m.textContent = r.code + (r.host_id === (cloud.user && cloud.user.id) ? ' · 방장' : '') + (r.take ? ' · 테이크 ' + r.take : '');
+    b.append(t, m);
     b.addEventListener('click', () => {
       audio();
       joinByCode(r.code);

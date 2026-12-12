@@ -270,3 +270,51 @@ details.more[open] > summary {
   color: var(--text2);
   line-height: 1.5;
 }
+
+/* 최근 합주방: 한 줄짜리 간단한 리스트 */
+#sessList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#sessList:empty {
+  display: none;
+}
+#sessList .room + .room {
+  border-top: 1px solid var(--line);
+}
+#sessList .room button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+#sessList .room button:hover {
+  background: var(--soft);
+}
+#sessList .t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text);
+}
+#sessList .m {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+}
