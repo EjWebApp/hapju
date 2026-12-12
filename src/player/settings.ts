@@ -2,7 +2,7 @@
 import { $, el } from '../lib/dom';
 import { emit } from '../lib/bus';
 import { clamp, parseTime } from '../lib/util';
-import { yt } from '../state';
+import { app, yt } from '../state';
 import type { SongSettings } from '../types';
 
 const KEY = 'countin-player-v1';
@@ -37,6 +37,7 @@ function restore(): void {
 export const getBpm = (): number => clamp(parseFloat(el.bpm.value) || 100, 30, 300);
 /** 유튜브 재생 속도 */
 export function getRate(): number {
+  if (app.metro) return 1;
   try {
     const p = yt.player;
     return (p && p.getPlaybackRate && p.getPlaybackRate()) || 1;

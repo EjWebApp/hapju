@@ -3,12 +3,19 @@ import { cloud } from '../cloud/state';
 import { on } from '../lib/bus';
 import { $, $button, $input } from '../lib/dom';
 import { audio } from '../player/audio';
+import { app } from '../state';
+import type { SessionRow } from '../types';
 import { renderTracks } from './mixer';
 import { joinByCode } from './room';
 import { R, S, T } from './state';
 
+/** 방 이름: 곡 제목, 메트로놈 방이면 템포 */
+const roomTitle = (r: SessionRow): string => r.title || r.vid || '메트로놈 ' + Math.round(r.bpm) + ' BPM';
+
 export function sessRender(): void {
   const inRoom = !!S.sid;
+  $('sessCreate').textContent = app.metro ? '메트로놈으로 방 만들기' : '지금 곡으로 방 만들기';
+  $('vidVolRow').hidden = app.metro;
   $('sessOut').hidden = inRoom;
   $('sessIn').hidden = !inRoom;
   $('sessCode').textContent = inRoom ? 'Room · ' + S.row!.code : 'Session';
@@ -22,12 +29,12 @@ export function sessRender(): void {
         ? S.wantCode
           ? '로그인하면 방 ' + S.wantCode + ' 에 들어갑니다.'
           : '로그인하면 방을 만들거나 코드로 참여할 수 있어요.'
-        : '곡을 불러온 뒤 방을 만들고, 초대 링크나 코드를 함께할 사람에게 보내세요.';
+        : '곡을 불러오거나 [메트로놈]을 켠 뒤 방을 만들고, 초대 링크나 코드를 함께할 사람에게 보내세요.';
     renderRooms();
     return;
   }
   const row = S.row!;
-  $('sessTitle').textContent = row.title || row.vid;
+  $('sessTitle').textContent = roomTitle(row);
   $('sessStart').hidden = !S.isHost;
   $('sessApply').hidden = !S.isHost;
   $('sessDelete').hidden = !S.isHost;
@@ -52,12 +59,13 @@ function renderRooms(): void {
     const img = document.createElement('img');
     img.loading = 'lazy';
     img.alt = '';
-    img.src = 'https://i.ytimg.com/vi/' + r.vid + '/mqdefault.jpg';
+    if (r.vid) img.src = 'https://i.ytimg.com/vi/' + r.vid + '/mqdefault.jpg';
+    else img.style.visibility = 'hidden';
     const txt = document.createElement('span');
     txt.className = 'txt';
     const t = document.createElement('span');
     t.className = 't';
-    t.textContent = r.title || r.vid;
+    t.textContent = roomTitle(r);
     const m = document.createElement('span');
     m.className = 'm';
     m.textContent = r.code + (r.host_id === (cloud.user && cloud.user.id) ? ' · 내가 방장' : '') + ' · 테이크 ' + r.take;

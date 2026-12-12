@@ -9,7 +9,7 @@ export interface Events {
   'count:start': [];
   /** 카운트인을 취소함 */
   'count:cancel': [];
-  /** 유튜브 플레이어 상태가 바뀜 (YT.PlayerState 값) */
+  /** 유튜브 플레이어 상태가 바뀜 (YT.PlayerState 값). 메트로놈 모드에서는 메트로놈이 1(재생)·2(멈춤)을 알림 */
   'video:state': [state: number];
   /** 영상을 불러오기 시작함 */
   'video:load': [vid: string, changed: boolean];

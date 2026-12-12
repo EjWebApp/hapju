@@ -43,3 +43,14 @@ export function isTextField(t: EventTarget | null): boolean {
     tag = ((e && e.tagName) || '').toLowerCase();
   return tag === 'textarea' || (tag === 'input' && e!.type === 'text');
 }
+
+/** 파일로 내려받게 함 */
+export function downloadBlob(blob: Blob, name: string): void {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}

@@ -1,13 +1,14 @@
 // ----- 녹음: 워클릿이 보내는 조각을 모아 WAV로 올림 -----
 import { q, userName } from '../cloud/client';
 import { cloud, sb } from '../cloud/state';
-import { $, $input } from '../lib/dom';
+import { $, $input, downloadBlob } from '../lib/dom';
 import { emit, on } from '../lib/bus';
 import { errText, fmtTime } from '../lib/util';
 import { encodeWav } from '../lib/wav';
 import { au } from '../player/audio';
 import { getOffset, getStart } from '../player/settings';
-import { yt } from '../state';
+import { metroPlaying } from '../player/metro';
+import { app, yt } from '../state';
 import type { NewTrack } from '../types';
 import { joinChunks, songStartOf, type Chunk } from './align';
 import { loadTracks } from './mixer';
@@ -26,14 +27,33 @@ function latencyEstimate(): number {
 
 export function recBegin(take: number): void {
   const ctx = au.ctx!;
-  R.rec = { take, chunks: [], t0: null, tDown: null, sr: ctx.sampleRate, vt: [], played: false, playAt: 0, stopping: false, lat: latencyEstimate() };
+  R.rec = {
+    take,
+    chunks: [],
+    t0: null,
+    tDown: null,
+    sr: ctx.sampleRate,
+    vt: [],
+    played: false,
+    playAt: 0,
+    stopping: false,
+    lat: latencyEstimate(),
+    metro: app.metro,
+    start: app.metro ? 0 : getStart(),
+  };
   R.node!.port.postMessage('start');
   clearInterval(R.vtTimer);
   // 녹음하는 동안 (AudioContext 시간, 영상 시간) 짝을 모아 둠 → 녹음과 영상의 정확한 관계 계산
   R.vtTimer = window.setInterval(() => {
     const r = R.rec,
       player = yt.player;
-    if (!r || r.stopping || !player) return;
+    if (!r || r.stopping) return;
+    if (r.metro) {
+      // 메트로놈은 같은 오디오 시계라 따로 맞출 필요가 없음
+      if (metroPlaying()) r.played = true;
+      return;
+    }
+    if (!player) return;
     let st: number;
     try {
       st = player.getPlayerState();
@@ -107,7 +127,7 @@ async function recFinish(r: Recording): Promise<void> {
     return;
   }
   const manual = (parseFloat($input('sessLat').value) || 0) / 1000;
-  const songStart = songStartOf({ start: getStart(), tDown: r.tDown, offsetMs: getOffset(), T0: cut / sr, vt: r.vt, lat: r.lat, manual });
+  const songStart = songStartOf({ start: r.start, tDown: r.tDown, offsetMs: r.metro ? 0 : getOffset(), T0: cut / sr, vt: r.vt, lat: r.lat, manual });
   const blob = encodeWav(pcm, sr);
   const id = crypto.randomUUID ? crypto.randomUUID() : null;
   if (!id || !S.sid) {
@@ -157,23 +177,15 @@ async function uploadPending(): Promise<void> {
   }
   emit('sess:render');
 }
-function offerDownload(blob: Blob, take: number): void {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'countin-take' + take + '.wav';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
+const offerDownload = (blob: Blob, take: number): void => downloadBlob(blob, 'countin-take' + take + '.wav');
 
 export function initRecorder(): void {
-  // 영상이 끝나거나 사용자가 멈추면 녹음도 끝냄
+  // 영상이 끝나거나 사용자가 멈추면(메트로놈 포함) 녹음도 끝냄
   on('video:state', (st) => {
     const r = R.rec;
     if (!r || r.stopping) return;
     if (st === 0) recStop();
-    else if (st === 2 && r.played && (Date.now() - yt.playT > 6000 || yt.retries >= 3)) recStop();
+    else if (st === 2 && (r.metro || (r.played && (Date.now() - yt.playT > 6000 || yt.retries >= 3)))) recStop();
   });
   on('count:cancel', () => {
     if (R.rec && !R.rec.played && !R.rec.stopping) {

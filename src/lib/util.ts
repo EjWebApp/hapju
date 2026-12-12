@@ -18,6 +18,9 @@ export const fmtTime = (sec: number): string => {
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 };
 
+/** pos(초)가 속한 마디의 첫 박 시간(초). iv = 박 간격(초), n = 한 마디 박 수 */
+export const barStart = (pos: number, iv: number, n: number): number => Math.max(0, Math.floor(pos / (iv * n) + 1e-6)) * iv * n;
+
 export const uid = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /** 유튜브 영상 ID (11자) */

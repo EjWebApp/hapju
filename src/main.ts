@@ -5,6 +5,7 @@ import { initStore } from './library/store';
 import { initLibrary, openLast, renderLib } from './library/view';
 import { initBeats } from './player/beats';
 import { initControls, initKeyboard } from './player/controls';
+import { initMetro } from './player/metro';
 import { initSettings } from './player/settings';
 import { initYouTube } from './player/youtube';
 import { initLive } from './rtc/live';
@@ -29,6 +30,7 @@ initLibrary();
 renderLib();
 openLast();
 initKeyboard();
+initMetro();
 
 initSessionView();
 initRecorder();

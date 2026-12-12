@@ -5,9 +5,9 @@ import { $button, $input } from '../lib/dom';
 import { errText } from '../lib/util';
 import { au, audio } from '../player/audio';
 import { cancelCount, startCount } from '../player/countin';
-import { getStart } from '../player/settings';
-import { isPlaying } from '../player/youtube';
-import { cnt, yt } from '../state';
+import { met } from '../player/metro';
+import { tpPause, tpPlaying, tpReady, tpSeekStart } from '../player/transport';
+import { app, cnt, yt } from '../state';
 import type { SessionRow } from '../types';
 import { liveShiftSec } from '../rtc/live';
 import { syncClock } from './clock';
@@ -25,7 +25,7 @@ const one = <T>(row: T | T[]): T => (Array.isArray(row) ? row[0] : row);
 export async function hostStart(): Promise<void> {
   if (!S.isHost) return;
   audio();
-  if (!yt.ready) return sessMsg('영상이 준비되면 시작할 수 있어요.');
+  if (!tpReady()) return sessMsg('영상이 준비되면 시작할 수 있어요.');
   if (R.rec) return sessMsg('녹음 중입니다. 먼저 정지하세요.');
   $button('sessStart').disabled = true;
   try {
@@ -62,7 +62,7 @@ export function onTake(p: TakeSignal | null): void {
 }
 // solo: 혼자 쌓기 녹음 (다른 사람과 동시에 시작하지 않음)
 function runTake(take: number, lead: number, solo: boolean): void {
-  if (!yt.ready) {
+  if (!tpReady()) {
     sessMsg('영상이 준비되지 않아 테이크 ' + take + '에 못 들어갔어요.');
     return;
   }
@@ -73,13 +73,11 @@ function runTake(take: number, lead: number, solo: boolean): void {
   if (R.rec) recAbort();
   if (cnt.counting) cancelCount();
   mixHalt();
-  try {
-    yt.player!.setPlaybackRate(1);
-  } catch {}
-  try {
-    yt.player!.pauseVideo();
-    yt.player!.seekTo(getStart(), true);
-  } catch {}
+  if (!app.metro)
+    try {
+      yt.player!.setPlaybackRate(1);
+    } catch {}
+  tpSeekStart();
   const recWant = $input('recWant').checked;
   const recOn = (solo || recWant) && !!R.node;
   if (recOn) recBegin(take);
@@ -91,6 +89,7 @@ function runTake(take: number, lead: number, solo: boolean): void {
   if (R.rec) {
     R.rec.t0 = t.t0;
     R.rec.tDown = t.tDown;
+    if (R.rec.metro) R.rec.start = met.pos0;
   }
   if (au.ctx && au.ctx.state !== 'running') sessMsg('소리가 꺼져 있어요 — 화면을 한 번 누르세요.');
   else
@@ -115,7 +114,5 @@ export function soloTake(): void {
 export function onStopSignal(p: TakeSignal | null): void {
   if (R.rec && (!p || R.rec.take <= p.take)) recStop();
   if (cnt.counting) cancelCount();
-  try {
-    if (isPlaying()) yt.player!.pauseVideo();
-  } catch {}
+  if (tpPlaying()) tpPause();
 }

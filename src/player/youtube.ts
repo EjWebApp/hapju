@@ -45,7 +45,7 @@ function prime(): void {
 function onState(e: YT.OnStateChangeEvent): void {
   const st = e.data as number;
   log('state ' + (STATE[st] || st));
-  emit('video:state', st);
+  if (!app.metro) emit('video:state', st); // 메트로놈 모드에서는 가려진 영상의 상태를 알리지 않음
   if (yt.ready && !yt.priming && !cnt.counting) {
     if (st === 1 || st === 3) lamp('playing');
     else if (st === 0 || st === 2 || st === 5) lamp('ready');

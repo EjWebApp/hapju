@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canon, clamp, fmtTime, isVid, parseTime } from '../src/lib/util';
+import { barStart, canon, clamp, fmtTime, isVid, parseTime } from '../src/lib/util';
 
 describe('parseTime', () => {
   it.each([
@@ -42,5 +42,18 @@ describe('canon', () => {
   });
   it('undefined 값은 빠짐', () => {
     expect(canon({ a: 1, b: undefined })).toBe(canon({ a: 1 }));
+  });
+});
+
+describe('barStart', () => {
+  // 120 BPM(박 0.5초) · 4박 → 한 마디 2초
+  it('멈춘 위치가 속한 마디의 첫 박', () => {
+    expect(barStart(0, 0.5, 4)).toBe(0);
+    expect(barStart(1.9, 0.5, 4)).toBe(0);
+    expect(barStart(2, 0.5, 4)).toBe(2);
+    expect(barStart(7.3, 0.5, 4)).toBe(6);
+  });
+  it('음수는 0', () => {
+    expect(barStart(-1, 0.5, 4)).toBe(0);
   });
 });

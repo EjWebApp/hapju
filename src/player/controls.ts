@@ -6,16 +6,15 @@ import { renderLib } from '../library/view';
 import { app, cnt, yt } from '../state';
 import { setStatus } from '../ui/status';
 import { cancelCount, startCount } from './countin';
+import { setMetro } from './metro';
+import { tpPause, tpPlaying, tpReady, tpSeekStart } from './transport';
 import { getRate, getStart, onSettings, save } from './settings';
-import { isPlaying, loadVideo } from './youtube';
+import { loadVideo } from './youtube';
 
 export function rewind(): void {
-  if (!yt.ready) return;
+  if (!tpReady()) return;
   cancelCount();
-  try {
-    yt.player!.pauseVideo();
-    yt.player!.seekTo(getStart(), true);
-  } catch {}
+  tpSeekStart();
   setStatus('시작 위치로 이동');
 }
 
@@ -23,7 +22,7 @@ export function rewind(): void {
 // 빠르게 두 번 연속(따따): 시작 위치로 돌아가 1번 상태로 대기
 let lastSpace = -1000;
 function spaceAction(): void {
-  if (!yt.ready) return;
+  if (!tpReady()) return;
   const now = performance.now();
   if (now - lastSpace < 350) {
     lastSpace = -1000;
@@ -36,11 +35,8 @@ function spaceAction(): void {
     cancelCount();
     return;
   }
-  if (isPlaying()) {
-    yt.expectPlay = false;
-    try {
-      yt.player!.pauseVideo();
-    } catch {}
+  if (tpPlaying()) {
+    tpPause();
     setStatus('정지 — 스페이스: 이어서 카운트 후 재생 · 빠르게 두 번: 처음으로');
     return;
   }
@@ -60,6 +56,7 @@ export function initControls(): void {
     save();
     app.curSongId = null;
     app.landing = false;
+    setMetro(false);
     if (p.id !== app.curVid) {
       el.scoreUrl.value = '';
       el.bar.value = '1';
@@ -72,9 +69,7 @@ export function initControls(): void {
   el.go.addEventListener('click', () => (cnt.counting ? cancelCount() : startCount()));
   el.pause.addEventListener('click', function () {
     cancelCount();
-    try {
-      yt.player!.pauseVideo();
-    } catch {}
+    tpPause();
     setStatus('일시정지 — 다시 누르면 현재 위치에서 카운트 후 재생');
   });
   el.rewind.addEventListener('click', rewind);

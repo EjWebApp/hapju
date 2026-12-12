@@ -1,12 +1,15 @@
-// ----- 트랙 믹서: 영상 재생 위치에 맞춰 녹음 트랙을 함께 들려줌 -----
+// ----- 트랙 믹서: 영상(또는 메트로놈) 재생 위치에 맞춰 녹음 트랙을 함께 들려줌 -----
 import { q } from '../cloud/client';
 import { cloud, sb } from '../cloud/state';
-import { $, $input, btn } from '../lib/dom';
+import { $, $button, $input, btn, downloadBlob } from '../lib/dom';
 import { clamp, errText, fmtTime } from '../lib/util';
+import { encodeWav } from '../lib/wav';
 import { au, audio } from '../player/audio';
 import { getRate } from '../player/settings';
-import { cnt, yt } from '../state';
+import { tpReady, tpTime } from '../player/transport';
+import { app, cnt, yt } from '../state';
 import type { TrackRow } from '../types';
+import { mixdown, toMono, type MixPart } from './mixdown';
 import { M, S, sessMsg } from './state';
 
 let tracksT = 0;
@@ -54,24 +57,86 @@ export function onTrackRow(row: TrackRow | null): void {
   renderTracks(false);
   mixGains();
 }
-function loadBuffers(): void {
+/** 트랙 소리를 받아 풀어 둠 (받는 중이면 같은 요청을 함께 기다림) */
+const fetching = new Map<string, Promise<AudioBuffer | null>>();
+function fetchBuf(t: TrackRow): Promise<AudioBuffer | null> {
+  const have = M.buf.get(t.id);
+  if (have) return Promise.resolve(have);
+  let p = fetching.get(t.id);
+  if (p) return p;
   const a = audio();
+  M.loading.add(t.id);
+  renderTracks(false);
+  p = q<Blob>(sb().storage.from('recordings').download(t.path))
+    .then((blob) => blob.arrayBuffer())
+    .then((ab) => new Promise<AudioBuffer>((res, rej) => a.decodeAudioData(ab, res, rej)))
+    .then((buf) => {
+      if (S.tracks.some((x) => x.id === t.id)) M.buf.set(t.id, buf);
+      return buf;
+    })
+    .catch((e) => {
+      sessMsg('트랙을 불러오지 못했습니다 (' + (t.name || '') + '): ' + errText(e));
+      return null;
+    })
+    .finally(() => {
+      fetching.delete(t.id);
+      M.loading.delete(t.id);
+      renderTracks(false);
+    });
+  fetching.set(t.id, p);
+  return p;
+}
+function loadBuffers(): void {
   S.tracks.forEach((t) => {
-    if (M.buf.has(t.id) || M.loading.has(t.id)) return;
-    M.loading.add(t.id);
-    renderTracks(false);
-    q<Blob>(sb().storage.from('recordings').download(t.path))
-      .then((blob) => blob.arrayBuffer())
-      .then((ab) => new Promise<AudioBuffer>((res, rej) => a.decodeAudioData(ab, res, rej)))
-      .then((buf) => {
-        if (S.tracks.some((x) => x.id === t.id)) M.buf.set(t.id, buf);
-      })
-      .catch((e) => sessMsg('트랙을 불러오지 못했습니다 (' + (t.name || '') + '): ' + errText(e)))
-      .finally(() => {
-        M.loading.delete(t.id);
-        renderTracks(false);
-      });
+    fetchBuf(t);
   });
+}
+
+/** 지금 믹서에서 들리는 트랙(음소거·솔로·볼륨·싱크 반영)을 한 트랙 WAV 로 합쳐 저장. 유튜브 소리는 들어가지 않음 */
+let mixingDown = false;
+async function mixdownSave(): Promise<void> {
+  if (mixingDown || !S.sid) return;
+  const sid = S.sid,
+    list = S.tracks.filter((t) => trackAudible(t) && +t.gain > 0);
+  if (!list.length) return sessMsg('합칠 트랙이 없어요 (음소거·솔로 확인).');
+  mixingDown = true;
+  $button('mixDown').disabled = true;
+  sessMsg('트랙 ' + list.length + '개를 합치는 중…');
+  try {
+    const bufs = await Promise.all(list.map(fetchBuf));
+    if (S.sid !== sid) return;
+    const sr = audio().sampleRate;
+    const parts: MixPart[] = [];
+    list.forEach((t, i) => {
+      const b = bufs[i];
+      if (!b) return;
+      const ch: Float32Array[] = [];
+      for (let c = 0; c < b.numberOfChannels; c++) ch.push(b.getChannelData(c));
+      parts.push({ pcm: toMono(ch), start: t.song_start + (+t.offset_ms || 0) / 1000, gain: +t.gain });
+    });
+    const mix = mixdown(parts, sr);
+    if (!mix) return sessMsg('합칠 소리가 없습니다.');
+    downloadBlob(encodeWav(mix.pcm, sr), 'hapju-' + S.row!.code + '-mix.wav');
+    sessMsg(
+      '트랙 ' +
+        parts.length +
+        '개를 한 트랙으로 합쳐 저장했어요 (' +
+        fmtTime(mix.pcm.length / sr) +
+        (app.metro ? ', 곡 ' : ', 영상 ') +
+        mix.start.toFixed(2) +
+        '초 지점부터' +
+        (mix.scale < 1 ? ', 소리가 넘쳐 ' + Math.round(mix.scale * 100) + '%로 줄임' : '') +
+        (parts.length < list.length ? ', 못 불러온 트랙 ' + (list.length - parts.length) + '개 제외' : '') +
+        '). ' +
+        (app.metro ? '메트로놈' : '유튜브') +
+        ' 소리는 들어 있지 않아요.',
+    );
+  } catch (e) {
+    sessMsg('합치지 못했습니다: ' + errText(e));
+  } finally {
+    mixingDown = false;
+    $button('mixDown').disabled = false;
+  }
 }
 
 const trackAudible = (t: TrackRow): boolean => !t.muted && (!M.solo.size || M.solo.has(t.id));
@@ -142,21 +207,13 @@ function mixStart(vt: number, rate: number, sig: string): void {
 }
 // 영상 위치를 따라가며 트랙 재생 (어긋나면 다시 맞춤)
 function mixTick(): void {
-  const ctx = au.ctx,
-    player = yt.player;
-  if (!M.on || !S.sid || !player || !yt.ready || !ctx || cnt.counting) {
+  const ctx = au.ctx;
+  if (!M.on || !S.sid || !tpReady() || !ctx || cnt.counting) {
     if (M.running) mixHalt();
     return;
   }
-  let st: number,
-    vt = NaN;
-  try {
-    st = player.getPlayerState();
-    vt = player.getCurrentTime();
-  } catch {
-    st = -1;
-  }
-  if (st !== 1 || !Number.isFinite(vt)) {
+  const vt = tpTime();
+  if (!Number.isFinite(vt)) {
     if (M.running) mixHalt();
     return;
   }
@@ -196,6 +253,7 @@ export function renderTracks(rebuild: boolean): void {
   const ul = $('tracks'),
     me = cloud.user && cloud.user.id;
   $('trackCount').textContent = 'Tracks · ' + S.tracks.length;
+  $('mixDown').hidden = !S.tracks.length;
   const keys = S.tracks.map((t) => t.id).join(',');
   if (!rebuild && ul.dataset.keys === keys) {
     // 값만 갱신 (조작 중인 칸은 그대로)
@@ -326,4 +384,7 @@ export function initMixer(): void {
     } catch {}
   });
   $('vidVolV').textContent = $input('vidVol').value;
+  $('mixDown').addEventListener('click', () => {
+    mixdownSave();
+  });
 }

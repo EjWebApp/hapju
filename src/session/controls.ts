@@ -5,6 +5,7 @@ import { $, $input } from '../lib/dom';
 import { errText } from '../lib/util';
 import { audio } from '../player/audio';
 import { getBar, getBeats, getBpm, getStart } from '../player/settings';
+import { setMetro } from '../player/metro';
 import { talkOff, talkOn } from '../rtc/talk';
 import { app } from '../state';
 import type { SessionRow } from '../types';
@@ -54,6 +55,11 @@ export function initSessionControls(): void {
         sessRender();
       });
   });
+  $('metroBtn').addEventListener('click', () => {
+    if (S.sid && !S.isHost) return sessMsg('방 안에서는 방장이 곡·메트로놈을 정해요.');
+    setMetro(!app.metro);
+    if (S.sid) sessMsg('바꾼 뒤 [지금 곡·설정을 방 전체에 적용]을 눌러야 모두에게 반영돼요.');
+  });
   $('soloRec').addEventListener('click', soloTake);
   $('sessCreate').addEventListener('click', () => {
     createRoom();
@@ -75,11 +81,18 @@ export function initSessionControls(): void {
   $('sessStart').addEventListener('click', hostStart);
   $('sessStop').addEventListener('click', hostOrSelfStop);
   $('sessApply').addEventListener('click', function () {
-    if (!S.isHost || !app.curVid) return;
+    if (!S.isHost || !(app.metro || app.curVid)) return;
     q<SessionRow>(
       sb()
         .from('sessions')
-        .update({ vid: app.curVid, title: app.curTitle || '', bpm: getBpm(), beats: getBeats(), start_sec: getStart(), bar: getBar() })
+        .update({
+          vid: app.metro ? null : app.curVid,
+          title: app.metro ? '' : app.curTitle || '',
+          bpm: getBpm(),
+          beats: getBeats(),
+          start_sec: getStart(),
+          bar: getBar(),
+        })
         .eq('id', S.sid)
         .select()
         .single(),

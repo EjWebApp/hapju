@@ -4,7 +4,7 @@
 import { $, $input, $select } from '../lib/dom';
 import { clamp, errText } from '../lib/util';
 import { au, audio } from '../player/audio';
-import { isPlaying } from '../player/youtube';
+import { tpPlaying } from '../player/transport';
 import { L, myId, presenceTrack, R, S, sessMsg, type LivePeer, type Presence } from '../session/state';
 import { cnt } from '../state';
 import { log } from '../ui/status';
@@ -190,7 +190,7 @@ export const liveShiftSec = (): number => (L.on ? L.shift / 1000 : 0);
 
 async function tick(): Promise<void> {
   if (!L.on || !S.sid) return;
-  const taking = cnt.counting || !!R.rec || !!(S.row && S.row.state === 'recording' && isPlaying());
+  const taking = cnt.counting || !!R.rec || !!(S.row && S.row.state === 'recording' && tpPlaying());
   // 마이크를 켜고 끄면 보내는 소리도 바꿈
   const mic = micTrack();
   L.peers.forEach((p) => {

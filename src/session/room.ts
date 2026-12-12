@@ -8,6 +8,8 @@ import { renderLib, showNow } from '../library/view';
 import { audio } from '../player/audio';
 import { drawBeats } from '../player/beats';
 import { getBar, getBeats, getBpm, getStart, save, updateEff } from '../player/settings';
+import { metroRewind, setMetro } from '../player/metro';
+import { tpPlaying } from '../player/transport';
 import { isPlaying, loadVideo } from '../player/youtube';
 import { liveOff, liveSync, onLiveRtc } from '../rtc/live';
 import { onRtc, talkOff, talkSync, type RtcMsg } from '../rtc/talk';
@@ -66,7 +68,7 @@ export function loadRooms(): void {
 
 export async function createRoom(): Promise<void> {
   if (!cloud.user) return sessMsg('먼저 로그인하세요.');
-  if (!app.curVid || !yt.ready) return sessMsg('먼저 유튜브 곡을 불러오세요. 지금 곡과 설정으로 방이 만들어져요.');
+  if (!app.metro && (!app.curVid || !yt.ready)) return sessMsg('먼저 유튜브 곡을 불러오거나 [메트로놈]을 켜세요. 지금 곡과 설정으로 방이 만들어져요.');
   audio();
   let row: SessionRow | null = null;
   for (let i = 0; i < 3 && !row; i++) {
@@ -74,7 +76,14 @@ export async function createRoom(): Promise<void> {
       row = await q<SessionRow>(
         sb()
           .from('sessions')
-          .insert({ vid: app.curVid, title: app.curTitle || '', bpm: getBpm(), beats: getBeats(), start_sec: getStart(), bar: getBar() })
+          .insert({
+            vid: app.metro ? null : app.curVid,
+            title: app.metro ? '' : app.curTitle || '',
+            bpm: getBpm(),
+            beats: getBeats(),
+            start_sec: getStart(),
+            bar: getBar(),
+          })
           .select()
           .single(),
       );
@@ -182,6 +191,13 @@ function applyRoomSong(row: SessionRow, prev: SessionRow | null): void {
   updateEff();
   save();
   invalidateSheet();
+  if (!row.vid) {
+    // 메트로놈 방
+    setMetro(true);
+    if (!cnt.counting && !tpPlaying()) metroRewind();
+    return;
+  }
+  setMetro(false);
   if (row.vid !== app.curVid) {
     el.url.value = 'https://youtu.be/' + row.vid;
     app.curSongId = null;
@@ -199,8 +215,13 @@ function applyRoomSong(row: SessionRow, prev: SessionRow | null): void {
 }
 
 // ----- 실시간 채널 -----
+/** 멤버 목록을 한 번이라도 받았는지 · 접속 정보만 보고 목록을 다시 받아 본 사람 (같은 사람으로 반복 조회하지 않게) */
+let membersLoaded = false;
+const askedFor = new Set<string>();
 function subscribeRoom(): void {
   const sid = S.sid!;
+  membersLoaded = false;
+  askedFor.clear();
   let first = true;
   S.ch = sb()
     .channel('room-' + sid, { config: { presence: { key: cloud.user!.id }, broadcast: { self: false } } })
@@ -225,6 +246,12 @@ function subscribeRoom(): void {
     .on('presence', { event: 'sync' }, () => {
       if (S.ch) {
         S.online = S.ch.presenceState() as unknown as Record<string, Presence[]>;
+        // 접속해 있는데 멤버 목록에 없는 사람 = 방금 들어온 사람. DB 변경 알림을 못 받았어도 목록을 다시 받는다
+        const fresh = Object.keys(S.online).filter((id) => !S.members.some((m) => m.user_id === id) && !askedFor.has(id));
+        if (fresh.length && membersLoaded) {
+          fresh.forEach((id) => askedFor.add(id));
+          loadMembers();
+        }
         emit('sess:members');
         talkSync();
         liveSync();
@@ -268,6 +295,13 @@ function loadMembers(): void {
     .then((rows) => {
       if (S.sid !== sid) return;
       S.members = rows || [];
+      membersLoaded = true;
+      // 목록을 받기 전에 이미 접속해 있던 사람이 빠져 있으면 한 번 더 받는다
+      const missing = Object.keys(S.online).filter((id) => !S.members.some((m) => m.user_id === id) && !askedFor.has(id));
+      if (missing.length) {
+        missing.forEach((id) => askedFor.add(id));
+        loadMembers();
+      }
       const me = S.members.find((m) => m.user_id === cloud.user!.id);
       if (me && document.activeElement !== $('sessInst')) $input('sessInst').value = me.instrument || '';
       if (!me) {

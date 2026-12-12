@@ -44,7 +44,8 @@ export interface SessionRow {
   id: string;
   code: string;
   host_id: string;
-  vid: string;
+  /** 유튜브 영상 ID. 메트로놈 방이면 null */
+  vid: string | null;
   title: string;
   bpm: number;
   beats: number;
@@ -71,7 +72,7 @@ export interface TrackRow {
   path: string;
   duration: number;
   sample_rate: number;
-  /** 녹음 첫 샘플이 영상의 몇 초 지점인지 */
+  /** 녹음 첫 샘플이 곡(영상 또는 메트로놈)의 몇 초 지점인지 */
   song_start: number;
   gain: number;
   muted: boolean;

@@ -2,7 +2,7 @@
 // 지연이 있어 연주용이 아니라 대화용. 카운트·녹음·합주 재생 중에는 자동으로 잠시 꺼집니다.
 import { $ } from '../lib/dom';
 import { errText } from '../lib/util';
-import { isPlaying } from '../player/youtube';
+import { tpPlaying } from '../player/transport';
 import { listMics } from '../session/mic';
 import { myId, presenceTrack, R, S, sessMsg, T, type Peer } from '../session/state';
 import { cnt } from '../state';
@@ -157,7 +157,7 @@ export function initTalk(): void {
   // 카운트·녹음·합주 재생 중에는 대화를 잠시 끕니다.
   setInterval(function () {
     if (!T.on) return;
-    const h = cnt.counting || !!R.rec || !!(S.row && S.row.state === 'recording' && isPlaying());
+    const h = cnt.counting || !!R.rec || !!(S.row && S.row.state === 'recording' && tpPlaying());
     if (h !== T.hold) talkHoldSet(h);
   }, 250);
 }

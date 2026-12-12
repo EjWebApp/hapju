@@ -5,6 +5,8 @@ export const app = {
   curVid: null as string | null,
   curSongId: null as string | null,
   curTitle: '',
+  /** 메트로놈 모드: 유튜브 영상 없이 클릭만 들으며 재생·합주 */
+  metro: false,
   /** 'all' | 'none' | 폴더 id */
   selFolder: 'all',
   /** 마지막에 재생한 곡을 자동으로 띄운 상태 */

@@ -89,6 +89,23 @@
   font-size: 14px;
   color: var(--dim3);
 }
+/* 메트로놈 모드: 영상 자리를 덮는 화면 */
+.metro-face {
+  background: var(--text);
+}
+.metro-face[hidden] {
+  display: none;
+}
+.metro-face span {
+  font-family: var(--mono);
+  font-size: clamp(20px, 4vw, 34px);
+  color: #fff;
+}
+#metroBtn[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 .overlay {
   position: absolute;
   inset: 0;

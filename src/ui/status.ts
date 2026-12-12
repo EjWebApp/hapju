@@ -1,4 +1,5 @@
 import { $, el } from '../lib/dom';
+import { app } from '../state';
 
 export const setStatus = (msg: string): void => {
   el.status.textContent = msg;
@@ -12,12 +13,13 @@ export function lamp(s: string): void {
 }
 
 export function setGo(cancel: boolean): void {
-  el.go.innerHTML = cancel ? '<span class="sq"></span>취소' : '<span class="tri"></span>카운트 후 재생';
+  el.go.innerHTML = cancel ? '<span class="sq"></span>취소' : '<span class="tri"></span>' + (app.metro ? '카운트 후 시작' : '카운트 후 재생');
   el.go.classList.toggle('cancel', cancel);
 }
 
-/** 재생 버튼들 켜기/끄기 */
+/** 재생 버튼들 켜기/끄기 (메트로놈 모드에서는 항상 켬) */
 export function enable(on: boolean): void {
+  on = on || app.metro;
   el.go.disabled = !on;
   el.pause.disabled = !on;
   el.rewind.disabled = !on;

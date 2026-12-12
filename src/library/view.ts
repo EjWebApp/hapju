@@ -4,6 +4,7 @@ import { on } from '../lib/bus';
 import { fmtTime, isVid, uid } from '../lib/util';
 import { drawBeats } from '../player/beats';
 import { curSettings, save } from '../player/settings';
+import { setMetro } from '../player/metro';
 import { loadVideo } from '../player/youtube';
 import { scorePut } from '../score/cloud';
 import { scoreAll, scoreVids } from '../score/db';
@@ -172,6 +173,7 @@ export function renderLib(): void {
     open.className = 'open';
     open.addEventListener('click', () => {
       app.landing = false;
+      setMetro(false);
       openSong(s);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
