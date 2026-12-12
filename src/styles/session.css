@@ -21,7 +21,8 @@
 #sessCard [hidden] {
   display: none;
 }
-#sessCard .primary {
+#sessCard .primary,
+.login-dlg .primary {
   height: 38px;
   background: var(--accent);
   border: 0;
@@ -32,10 +33,12 @@
   flex: 1;
   padding: 0 12px;
 }
-#sessCard .primary:hover:not(:disabled) {
+#sessCard .primary:hover:not(:disabled),
+.login-dlg .primary:hover {
   background: var(--accent-h);
 }
 #sessCard .lrow button:not(.primary),
+.login-dlg .lrow button:not(.primary),
 #sessCard .ghost,
 .sess-top button {
   height: 36px;
@@ -231,4 +234,39 @@
   padding: 3px 6px;
   font-size: 12px;
   text-align: right;
+}
+
+/* 접어 두는 설정 (▶ 눌러 펼치기) */
+details.more > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--dim);
+  user-select: none;
+  padding: 2px 0;
+}
+details.more[open] > summary {
+  margin-bottom: 8px;
+}
+
+/* 초대 링크로 들어왔을 때 로그인 창 */
+.login-dlg {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px;
+  max-width: min(360px, calc(100vw - 32px));
+  background: var(--card);
+  color: var(--text);
+}
+.login-dlg::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+.login-dlg h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.login-dlg p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.5;
 }

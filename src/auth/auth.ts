@@ -12,6 +12,7 @@ import { reloadScoreList, scoreAll, scoreDbName, scorePutLocal, scoreVids } from
 import { loadScoreFor, updateScoreUI } from '../score/sheet';
 import { CLOUD_ENABLED, SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
 import { sessOnAuth } from '../session/controls';
+import { roomCodeFromUrl } from '../session/room';
 import { sessRender } from '../session/view';
 import { app } from '../state';
 import { setStatus } from '../ui/status';
@@ -45,6 +46,15 @@ function forgetUser(uid: string): void {
     } catch {}
 }
 
+let askedLogin = false;
+/** 초대 링크(?room=)로 들어왔는데 로그인 안 되어 있으면 로그인 창을 한 번 띄움 */
+function askLoginForInvite(): void {
+  if (askedLogin || !roomCodeFromUrl()) return;
+  askedLogin = true;
+  const d = $('loginDlg') as HTMLDialogElement;
+  if (!d.open) d.showModal();
+}
+
 async function onAuth(user: User | null): Promise<void> {
   const sb = cloud.sb!;
   cloud.chans.forEach((c) => {
@@ -68,6 +78,7 @@ async function onAuth(user: User | null): Promise<void> {
       forgetUser(old);
     }
     cloudUI('');
+    askLoginForInvite();
     return;
   }
   if (store.ns !== user.id) {
@@ -125,7 +136,9 @@ function initButtons(): void {
     syncScoresSoon(false);
   });
 
-  $('loginBtn').addEventListener('click', function () {
+  $('loginBtn').addEventListener('click', startLogin);
+  $('loginDlgBtn').addEventListener('click', startLogin);
+  function startLogin(): void {
     if (!cloud.sb) return;
     cloud.sb.auth
       .signInWithOAuth({
@@ -136,7 +149,7 @@ function initButtons(): void {
         if (r && r.error) throw r.error;
       })
       .catch((e) => setStatus('로그인 실패: ' + errText(e) + ' — Supabase Auth의 Google 설정과 Redirect URL을 확인하세요 (README)'));
-  });
+  }
   let logoutArmed = false;
   $('logoutBtn').addEventListener('click', function () {
     if (!cloud.sb || !cloud.user) return;
