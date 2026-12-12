@@ -47,10 +47,16 @@ function forgetUser(uid: string): void {
 }
 
 let askedLogin = false;
-/** 초대 링크(?room=)로 들어왔는데 로그인 안 되어 있으면 로그인 창을 한 번 띄움 */
-function askLoginForInvite(): void {
-  if (askedLogin || !roomCodeFromUrl()) return;
+/** 로그인 안 되어 있으면 로그인 창을 띄움 (페이지를 열 때 한 번) */
+function askLogin(): void {
+  if (askedLogin) return;
   askedLogin = true;
+  const code = roomCodeFromUrl();
+  if (code) {
+    $('loginDlgTitle').textContent = '합주방 초대';
+    $('loginDlgText').hidden = false;
+    $('loginDlgText').textContent = '초대받은 합주방(' + code + ')에 들어가려면 로그인하세요. 로그인하면 바로 방에 참여합니다.';
+  }
   const d = $('loginDlg') as HTMLDialogElement;
   if (!d.open) d.showModal();
 }
@@ -78,7 +84,7 @@ async function onAuth(user: User | null): Promise<void> {
       forgetUser(old);
     }
     cloudUI('');
-    askLoginForInvite();
+    askLogin();
     return;
   }
   if (store.ns !== user.id) {
@@ -192,7 +198,9 @@ export function initAuth(): void {
   // Supabase 라이브러리는 첫 화면을 그린 뒤에 불러옵니다.
   import('@supabase/supabase-js')
     .then((mod) => {
-      const sb = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      const sb = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+      });
       cloud.sb = sb;
       cloudUI('');
       sessRender();

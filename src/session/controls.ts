@@ -55,11 +55,14 @@ export function initSessionControls(): void {
         sessRender();
       });
   });
-  $('metroBtn').addEventListener('click', () => {
+  const pickMode = (metro: boolean) => {
+    if (app.metro === metro) return;
     if (S.sid && !S.isHost) return sessMsg('방 안에서는 방장이 곡·메트로놈을 정해요.');
-    setMetro(!app.metro);
+    setMetro(metro);
     if (S.sid) sessMsg('바꾼 뒤 [지금 곡·설정을 방 전체에 적용]을 눌러야 모두에게 반영돼요.');
-  });
+  };
+  $('metroBtn').addEventListener('click', () => pickMode(true));
+  $('ytTab').addEventListener('click', () => pickMode(false));
   $('soloRec').addEventListener('click', soloTake);
   $('sessCreate').addEventListener('click', () => {
     createRoom();

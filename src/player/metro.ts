@@ -106,7 +106,9 @@ export function metroRewind(): void {
 
 export function renderMetro(): void {
   $('metroFace').hidden = !app.metro;
-  $('metroBtn').setAttribute('aria-pressed', String(app.metro));
+  $('metroBtn').setAttribute('aria-selected', String(app.metro));
+  $('ytTab').setAttribute('aria-selected', String(!app.metro));
+  $('loadForm').hidden = app.metro;
   if (!metroPlaying())
     $('metroInfo').textContent = Math.round(getBpm()) + ' BPM · ' + getBeats() + '박' + (met.pos > 0.05 ? ' · ' + fmtTime(met.pos) + ' 에서 멈춤' : '');
 }
@@ -132,13 +134,7 @@ export function setMetro(want: boolean): void {
   setGo(false);
   lamp(want || yt.ready ? 'ready' : 'standby');
   updateEff();
-  setStatus(
-    want
-      ? '메트로놈 모드 — [카운트 후 시작]을 누르면 카운트 뒤에 메트로놈이 계속 울려요.'
-      : yt.ready
-        ? '유튜브 모드 — [카운트 후 재생]을 누르세요.'
-        : '유튜브 링크를 넣고 [불러오기]를 누르세요.',
-  );
+  setStatus('');
   emit('sess:render');
 }
 

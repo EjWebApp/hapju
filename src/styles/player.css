@@ -3,6 +3,33 @@
   display: flex;
   gap: 8px;
 }
+#loadForm[hidden] {
+  display: none;
+}
+/* 모드 탭: 유튜브 영상 / 메트로놈 */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dim);
+  cursor: pointer;
+}
+.tabs button:hover {
+  color: var(--text2);
+}
+.tabs button[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
 .src {
   flex: 1;
   display: flex;
@@ -99,11 +126,6 @@
 .metro-face span {
   font-family: var(--mono);
   font-size: clamp(20px, 4vw, 34px);
-  color: #fff;
-}
-#metroBtn[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
   color: #fff;
 }
 .overlay {

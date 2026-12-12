@@ -269,11 +269,11 @@ details.more[hidden] {
   background: rgba(0, 0, 0, 0.35);
 }
 .login-dlg h2 {
-  margin: 0 0 8px;
+  margin: 0 0 16px;
   font-size: 16px;
 }
 .login-dlg p {
-  margin: 0 0 16px;
+  margin: -8px 0 16px;
   font-size: 13px;
   color: var(--text2);
   line-height: 1.5;

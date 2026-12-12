@@ -54,7 +54,7 @@ export function loadRooms(): void {
   q<{ sessions: SessionRow | null }[]>(
     sb()
       .from('session_members')
-      .select('joined_at, sessions(id,code,title,vid,host_id,take,created_at)')
+      .select('joined_at, sessions(id,code,title,vid,bpm,host_id,take,created_at)')
       .eq('user_id', cloud.user.id)
       .order('joined_at', { ascending: false })
       .limit(8),

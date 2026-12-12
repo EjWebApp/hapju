@@ -27,7 +27,7 @@ function finishPrime(): void {
   }
   emit('video:ready');
   updateEff();
-  setStatus('준비 완료 — [카운트 후 재생]을 누르세요.');
+  setStatus('준비 완료');
 }
 
 // 미리 음소거로 잠깐 재생해 버퍼를 채워 두면, 카운트 직후 지연 없이 시작됩니다.

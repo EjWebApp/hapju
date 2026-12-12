@@ -29,7 +29,7 @@ export function cloudUI(state: CloudState, msg?: string): void {
     b.textContent = userName(cloud.user);
     t.append(b, ' · ' + (msg || STATE_TEXT[state] || '동기화 중…'));
     t.title = cloud.user.email || '';
-  } else t.textContent = msg || '로그인하면 내 노래를 클라우드에 저장하고 합주방을 쓸 수 있어요';
+  } else t.textContent = msg || '';
   $('loginBtn').hidden = !!cloud.user || !cloud.sb;
   $('logoutBtn').hidden = !cloud.user;
 }

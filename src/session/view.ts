@@ -29,10 +29,8 @@ export function sessRender(): void {
   if (!inRoom) {
     $('sessNote').textContent = !cloud.sb
       ? '합주방은 Supabase 설정 후 쓸 수 있어요 (README).'
-      : !loggedIn
-        ? S.wantCode
-          ? '로그인하면 방 ' + S.wantCode + ' 에 들어갑니다.'
-          : '로그인하면 방을 만들거나 코드로 참여할 수 있어요.'
+      : !loggedIn && S.wantCode
+        ? '로그인하면 방 ' + S.wantCode + ' 에 들어갑니다.'
         : '';
     renderRooms();
     return;
