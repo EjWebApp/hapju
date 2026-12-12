@@ -218,6 +218,13 @@
   border-color: var(--danger);
   color: #fff;
 }
+/* 미리듣기 ▶ (재생 중이면 ■ 로 바뀌고 강조) */
+.tp[aria-pressed='true'],
+#mixPlay[aria-pressed='true'] {
+  background: var(--one);
+  border-color: var(--one);
+  color: #fff;
+}
 .ts[aria-pressed='true'] {
   background: #d9a400;
   border-color: #d9a400;

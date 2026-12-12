@@ -277,6 +277,7 @@ body.guest #sessIn > .chk:has(#mixOn),
 body.guest #vidVolRow,
 body.guest #tracks,
 body.guest #mixDown,
+body.guest #mixPlay,
 body.guest #sessIn > .foot {
   display: none !important;
 }

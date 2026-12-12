@@ -6,7 +6,7 @@ import { clamp, errText, fmtTime } from '../lib/util';
 import { encodeWav } from '../lib/wav';
 import { au, audio } from '../player/audio';
 import { getRate } from '../player/settings';
-import { tpReady, tpTime } from '../player/transport';
+import { tpPause, tpPlaying, tpReady, tpTime } from '../player/transport';
 import { app, cnt, yt } from '../state';
 import type { TrackRow } from '../types';
 import { mixdown, toMono, type MixPart } from './mixdown';
@@ -205,9 +205,109 @@ function mixStart(vt: number, rate: number, sig: string): void {
   M.sig = sig;
   M.bad = 0;
 }
+// ----- 미리듣기: 영상·메트로놈 없이 트랙만 바로 재생 -----
+/** id: 듣고 있는 트랙 id, 'all' 이면 모두 함께, null 이면 꺼짐 */
+const pv = {
+  id: null as string | null,
+  srcs: [] as AudioBufferSourceNode[],
+  gain: null as GainNode | null,
+  timer: 0,
+  /** 재생을 누른 순서 (불러오는 사이에 다른 걸 누르면 앞의 것은 버림) */
+  seq: 0,
+};
+
+export function previewStop(): void {
+  pv.seq++;
+  clearTimeout(pv.timer);
+  pv.srcs.forEach((s) => {
+    try {
+      s.stop();
+    } catch {}
+    try {
+      s.disconnect();
+    } catch {}
+  });
+  pv.srcs = [];
+  if (pv.gain) {
+    pv.gain.disconnect();
+    pv.gain = null;
+  }
+  if (pv.id !== null) {
+    pv.id = null;
+    renderPreview();
+  }
+}
+
+async function preview(id: string): Promise<void> {
+  const again = pv.id === id;
+  previewStop();
+  if (again) return; // 같은 버튼을 다시 누르면 정지
+  const ctx = audio();
+  // 메인 재생 중이면 멈추고 트랙만 듣기
+  if (tpPlaying()) tpPause();
+  mixHalt();
+  const seq = pv.seq;
+  pv.id = id;
+  renderPreview();
+  const list = id === 'all' ? S.tracks.filter(trackAudible) : S.tracks.filter((t) => t.id === id);
+  if (!list.length) {
+    previewStop();
+    return sessMsg('들을 트랙이 없어요 (음소거·솔로 확인).');
+  }
+  const bufs = await Promise.all(list.map(fetchBuf));
+  if (seq !== pv.seq) return;
+  // 모두 함께: 녹음된 곡 위치(+싱크)대로 맞춰서, 가장 먼저 시작하는 트랙부터
+  const at = (t: TrackRow) => (id === 'all' ? t.song_start + (+t.offset_ms || 0) / 1000 : 0);
+  const ok = list.filter((_, i) => bufs[i]);
+  if (!ok.length) return previewStop();
+  const base = Math.min(...ok.map(at));
+  const ct0 = ctx.currentTime + 0.06;
+  let end = 0;
+  if (id !== 'all') {
+    // 한 트랙 듣기는 음소거·솔로와 상관없이 그 트랙 볼륨으로
+    pv.gain = ctx.createGain();
+    pv.gain.gain.value = Math.max(0, +list[0].gain || 0);
+    pv.gain.connect(ctx.destination);
+  }
+  list.forEach((t, i) => {
+    const b = bufs[i];
+    if (!b) return;
+    const s = ctx.createBufferSource();
+    s.buffer = b;
+    s.connect(pv.gain || mixGain(t));
+    const d = at(t) - base;
+    s.start(ct0 + d);
+    end = Math.max(end, d + b.duration);
+    pv.srcs.push(s);
+  });
+  pv.timer = window.setTimeout(previewStop, (end + 0.2) * 1000);
+}
+
+/** 한 트랙 듣기 중 볼륨 슬라이더를 움직이면 바로 반영 */
+function previewGain(t: TrackRow): void {
+  if (pv.gain && pv.id === t.id && au.ctx) pv.gain.gain.setTargetAtTime(Math.max(0, +t.gain || 0), au.ctx.currentTime, 0.015);
+}
+
+function renderPreview(): void {
+  const all = $button('mixPlay');
+  all.hidden = !S.tracks.length;
+  all.textContent = pv.id === 'all' ? '■ 정지' : '▶ 모두 함께 듣기';
+  all.setAttribute('aria-pressed', String(pv.id === 'all'));
+  $('tracks')
+    .querySelectorAll<HTMLElement>('.tp')
+    .forEach((b) => {
+      const on = pv.id === b.closest<HTMLElement>('[data-id]')!.dataset.id;
+      b.textContent = on ? '■' : '▶';
+      b.title = on ? '정지' : '이 트랙만 듣기';
+      b.setAttribute('aria-pressed', String(on));
+    });
+}
+
 // 영상 위치를 따라가며 트랙 재생 (어긋나면 다시 맞춤)
 function mixTick(): void {
   const ctx = au.ctx;
+  // 메인 재생이 시작되면 미리듣기는 멈춤
+  if (pv.id !== null && tpPlaying()) previewStop();
   if (!M.on || !S.sid || !tpReady() || !ctx || cnt.counting) {
     if (M.running) mixHalt();
     return;
@@ -271,8 +371,11 @@ export function renderTracks(rebuild: boolean): void {
       const d = li.querySelector('.del');
       if (d) d.textContent = S.armed === t.id ? '삭제 확인' : '삭제';
     });
+    renderPreview();
     return;
   }
+  // 듣던 트랙이 사라졌으면 정지
+  if (pv.id && pv.id !== 'all' && !S.tracks.some((t) => t.id === pv.id)) previewStop();
   ul.dataset.keys = keys;
   ul.textContent = '';
   if (!S.tracks.length) {
@@ -280,6 +383,8 @@ export function renderTracks(rebuild: boolean): void {
     li.className = 'empty';
     li.textContent = '아직 녹음이 없어요. 마이크를 켜고 방장이 [모두 함께 시작]을 누르면 각자 녹음돼요.';
     ul.appendChild(li);
+    previewStop();
+    renderPreview();
     return;
   }
   S.tracks.forEach((t) => {
@@ -309,7 +414,10 @@ export function renderTracks(rebuild: boolean): void {
       renderTracks(false);
     });
     s.title = '솔로 (나만 듣기)';
-    h.append(nm, meta, stt, m, s);
+    const p = btn('▶', 'tb tp', () => {
+      preview(t.id);
+    });
+    h.append(p, nm, meta, stt, m, s);
     if (t.user_id === me || S.isHost) {
       h.appendChild(
         btn(S.armed === t.id ? '삭제 확인' : '삭제', 'del', () => {
@@ -339,6 +447,7 @@ export function renderTracks(rebuild: boolean): void {
       t.gain = parseFloat(g.value);
       gv.textContent = String(Math.round(t.gain * 100));
       mixGains();
+      previewGain(t);
       saveMix(t);
     });
     const o = document.createElement('input');
@@ -386,5 +495,8 @@ export function initMixer(): void {
   $('vidVolV').textContent = $input('vidVol').value;
   $('mixDown').addEventListener('click', () => {
     mixdownSave();
+  });
+  $('mixPlay').addEventListener('click', () => {
+    preview('all');
   });
 }

@@ -20,7 +20,7 @@ export function click(at: number, accent: boolean): OscillatorNode {
     g = ctx.createGain();
   o.type = 'square';
   // 첫 박은 한 옥타브 이상 높고, 더 크고, 더 길게 울려 확실히 구분되게
-  o.frequency.value = accent ? 2093 : 1047;
+  o.frequency.value = accent ? 1800 : 1047;
   const vol = parseFloat(el.vol.value);
   const v = vol * (accent ? 0.8 : 0.35);
   const len = accent ? 0.12 : 0.06;
