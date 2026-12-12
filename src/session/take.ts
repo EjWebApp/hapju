@@ -9,6 +9,7 @@ import { getStart } from '../player/settings';
 import { isPlaying } from '../player/youtube';
 import { cnt, yt } from '../state';
 import type { SessionRow } from '../types';
+import { liveShiftSec } from '../rtc/live';
 import { syncClock } from './clock';
 import { mixHalt } from './mixer';
 import { recAbort, recBegin, recStop } from './recorder';
@@ -56,7 +57,8 @@ export async function hostOrSelfStop(): Promise<void> {
 export function onTake(p: TakeSignal | null): void {
   if (!S.sid || !p || !(p.take > S.handledTake)) return;
   S.handledTake = p.take;
-  runTake(p.take, (Date.parse(p.start_at || '') - S.clockOff - Date.now()) / 1000, false);
+  // 실시간 합주에서 순서가 뒤인 사람은 앞사람의 소리가 도착하는 만큼 늦게 시작
+  runTake(p.take, (Date.parse(p.start_at || '') - S.clockOff - Date.now()) / 1000 + liveShiftSec(), false);
 }
 // solo: 혼자 쌓기 녹음 (다른 사람과 동시에 시작하지 않음)
 function runTake(take: number, lead: number, solo: boolean): void {

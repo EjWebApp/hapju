@@ -45,6 +45,8 @@ src/
     align.ts            녹음을 영상 시간에 맞추는 계산 (테스트 있음)
     recorder.worklet.js 녹음용 오디오 워클릿
   rtc/talk.ts           테이크 사이 음성 대화 (WebRTC)
+  rtc/live.ts           실시간 합주 — 연주 중에도 서로 듣기 (저지연 WebRTC · 지연 측정 · 연주 순서)
+  rtc/latency.ts        실시간 합주의 지연 계산 (테스트 있음)
   styles/               CSS (영역별)
 tests/                  단위 테스트
 supabase/migrations/    DB 스키마 (마이그레이션)

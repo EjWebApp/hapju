@@ -7,6 +7,7 @@ import { initBeats } from './player/beats';
 import { initControls, initKeyboard } from './player/controls';
 import { initSettings } from './player/settings';
 import { initYouTube } from './player/youtube';
+import { initLive } from './rtc/live';
 import { initTalk } from './rtc/talk';
 import { initScoreLink } from './score/link';
 import { initSheet } from './score/sheet';
@@ -33,6 +34,7 @@ initSessionView();
 initRecorder();
 initMixer();
 initTalk();
+initLive();
 initSessionControls();
 
 initAuth();

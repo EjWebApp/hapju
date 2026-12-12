@@ -9,6 +9,7 @@ import { audio } from '../player/audio';
 import { drawBeats } from '../player/beats';
 import { getBar, getBeats, getBpm, getStart, save, updateEff } from '../player/settings';
 import { isPlaying, loadVideo } from '../player/youtube';
+import { liveOff, liveSync, onLiveRtc } from '../rtc/live';
 import { onRtc, talkOff, talkSync, type RtcMsg } from '../rtc/talk';
 import { invalidateSheet } from '../score/sheet';
 import { app, cnt, yt } from '../state';
@@ -156,6 +157,7 @@ export async function leaveRoom(quiet?: boolean): Promise<void> {
   M.userSet = false;
   $input('mixOn').checked = false;
   talkOff();
+  liveOff();
   setRoomParam('');
   if (!quiet) {
     emit('sess:render');
@@ -217,11 +219,15 @@ function subscribeRoom(): void {
     .on('broadcast', { event: 'rtc' }, (m) => {
       onRtc(m.payload as RtcMsg);
     })
+    .on('broadcast', { event: 'live' }, (m) => {
+      onLiveRtc(m.payload as RtcMsg);
+    })
     .on('presence', { event: 'sync' }, () => {
       if (S.ch) {
         S.online = S.ch.presenceState() as unknown as Record<string, Presence[]>;
         emit('sess:members');
         talkSync();
+        liveSync();
       }
     })
     .subscribe((st) => {

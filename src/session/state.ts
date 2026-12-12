@@ -1,7 +1,7 @@
 // ================================================================
 // 합주방: 같은 순간에 카운트인 → 각자 녹음 → 트랙 믹서
 // 1) 방장이 [모두 함께 시작]을 누르면 서버 시계 기준 '지금 + 4초'에 모든 사람이 동시에 카운트인 → 영상 재생
-// 2) 각자 자기 마이크를 녹음 (서로 소리는 안 들림 — 인터넷 지연 때문, 헤드폰 필수)
+// 2) 각자 자기 마이크를 녹음 (헤드폰 필수. [실시간 합주]를 켜면 서로의 연주도 들림 — rtc/live.ts)
 // 3) 끝나면 WAV를 올리고, 녹음 첫 샘플이 영상의 몇 초인지(song_start)를 함께 저장
 // 4) 믹서는 영상 재생 위치에 맞춰 모든 트랙을 함께 들려줌 (볼륨/음소거/솔로/싱크 ms)
 // ================================================================
@@ -19,6 +19,11 @@ export interface Presence {
   mic?: boolean;
   talk?: boolean;
   status?: string;
+  /** 실시간 합주: 켬 · 연주 순서 · 반주를 늦춘 양(ms) · 마이크 입력 지연(ms) */
+  live?: boolean;
+  ord?: number;
+  shift?: number;
+  lin?: number;
 }
 /** 진행 중인 녹음 */
 export interface Recording {
@@ -40,6 +45,18 @@ export interface Peer {
   pc: RTCPeerConnection;
   el: HTMLAudioElement | null;
   cand: RTCIceCandidateInit[];
+}
+
+/** 실시간 합주로 연결된 상대 */
+export interface LivePeer {
+  pc: RTCPeerConnection;
+  el: HTMLAudioElement | null;
+  cand: RTCIceCandidateInit[];
+  /** 네트워크 왕복(ms) · 지터 버퍼(ms) · 상대 → 나 지연(ms). 아직 모르면 음수 */
+  rtt: number;
+  jb: number;
+  d: number;
+  jbPrev: { d: number; n: number } | null;
 }
 
 /** 방 */
@@ -106,6 +123,25 @@ export const T = {
   hold: false,
 };
 
+/** 실시간 합주 (테이크 중에도 서로의 연주를 들음) */
+export const L = {
+  on: false,
+  peers: new Map<string, LivePeer>(),
+  /** 연주 순서: 숫자가 작은 사람이 먼저(리드). 같으면 서로 지연만큼 늦게 들림 */
+  ord: 1,
+  /** 내 반주를 늦추는 양(ms) — 다른 사람에게 알린 값 */
+  shift: 0,
+  /** 앞사람들을 맞게 듣기 위해 필요한 양(ms, 손 보정 제외) */
+  auto: 0,
+  /** 손 보정(ms) */
+  trim: 0,
+  vol: 1,
+  /** 내 마이크 입력 지연(ms) */
+  lin: 0,
+  pubT: 0,
+  taking: false,
+};
+
 export const myId = (): string | null => cloud.user && cloud.user.id;
 
 export const sessMsg = (msg?: string): void => {
@@ -115,6 +151,7 @@ export const sessMsg = (msg?: string): void => {
 export function presenceTrack(): void {
   if (!S.ch || !cloud.user) return;
   const me: Presence = { name: userName(cloud.user), inst: $input('sessInst').value.trim(), mic: !!R.node, talk: T.on, status: S.status };
+  if (L.on) Object.assign(me, { live: true, ord: L.ord, shift: L.shift, lin: L.lin });
   S.ch.track(me).catch(() => {});
 }
 export function setMyStatus(s: string): void {

@@ -1,4 +1,15 @@
 /* ---------- 합주방 / 트랙 믹서 ---------- */
+#liveOpts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.live-state {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--dim);
+  white-space: pre-line;
+}
 #sessOut,
 #sessIn {
   display: flex;

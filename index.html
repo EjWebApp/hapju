@@ -193,6 +193,32 @@
                 <button type="button" id="talkBtn" title="테이크 사이에 서로 말하고 듣기">💬 대화 켜기</button>
                 <span class="cap" id="talkState" style="align-self: center; letter-spacing: 0; text-transform: none"></span>
               </div>
+              <div class="lrow">
+                <button type="button" id="liveBtn" title="연주하는 동안 서로의 소리를 바로 듣기 (유선 헤드폰 필수)">🎧 실시간 합주 켜기</button>
+              </div>
+              <div id="liveOpts" hidden>
+                <div class="two">
+                  <div>
+                    <label class="cap" for="liveOrd" title="모두 1이면 서로 지연만큼 늦게 들려요. 순서가 뒤인 사람은 앞사람을 박자에 맞게 듣습니다"
+                      >Order · 연주 순서</label
+                    ><select class="field" id="liveOrd" style="margin-top: 6px">
+                      <option value="1">1 · 먼저 (리드)</option>
+                      <option value="2">2 · 1번을 듣고 맞춤</option>
+                      <option value="3">3 · 1·2번을 듣고 맞춤</option>
+                      <option value="4">4 · 모두 듣고 맞춤</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="cap" for="liveTrim" title="앞사람이 반주보다 늦게 들리면 값을 올리세요">Trim · 내 반주 늦추기 ms</label
+                    ><input type="number" class="field" id="liveTrim" value="0" step="5" min="-500" max="500" style="margin-top: 6px" />
+                  </div>
+                </div>
+                <div>
+                  <div class="cap lbl"><label for="liveVol">Live · 상대 연주 소리</label></div>
+                  <input type="range" id="liveVol" min="0" max="1" step="0.05" value="1" />
+                </div>
+                <div class="live-state" id="liveState" role="status"></div>
+              </div>
               <button type="button" id="sessApply" class="ghost">지금 곡·설정을 방 전체에 적용</button>
               <button type="button" id="retryUp" class="ghost" hidden>업로드 다시 시도</button>
               <div class="sess-msg" id="sessMsg" role="status" aria-live="polite"></div>
