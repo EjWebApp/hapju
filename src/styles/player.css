@@ -223,11 +223,16 @@ body.guest #rewind,
 body.guest #scoreBtn,
 body.guest #sheetBtn,
 body.guest .hint .keys,
+/* 유튜브/메트로놈 탭 · 링크 입력칸 — 방장이 정한 화면만 봄 */
+body.guest .left > .tabs,
+body.guest #loadForm,
+body.guest #now,
 /* 설정 카드 · 내 노래 카드 · 아래 안내문 */
 body.guest .right > section.card[aria-label='설정'],
 body.guest .right > section.card[aria-label='내 노래'],
 body.guest .right > .hint,
 /* 합주방 카드: 대화 켜기만 남김 */
+body.guest #sessIn > .sess-top,
 body.guest #soloRec,
 body.guest #sessIn > .chk:has(#recWant),
 body.guest #sessIn .lrow:has(> #sessStop),

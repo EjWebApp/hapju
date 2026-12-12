@@ -114,6 +114,11 @@ export function initSessionControls(): void {
   $('sessLeave').addEventListener('click', () => {
     leaveRoom();
   });
+  // 초대받은 참여자용: 계정 줄(로그아웃 옆)의 버튼
+  $('guestStop').addEventListener('click', hostOrSelfStop);
+  $('guestLeave').addEventListener('click', () => {
+    leaveRoom();
+  });
   $('sessDelete').addEventListener('click', function () {
     if (!S.isHost) return;
     if (S.armed !== 'room') {

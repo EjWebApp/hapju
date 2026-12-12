@@ -231,6 +231,13 @@
 .acct button[hidden] {
   display: none;
 }
+/* 초대받은 참여자에게만 보이는 버튼 (녹음 정지 · 방 나가기) */
+.acct .guest-only {
+  display: none;
+}
+body.guest .acct .guest-only {
+  display: inline-block;
+}
 .acct .t {
   flex: 1;
   min-width: 0;
