@@ -57,6 +57,10 @@ function tick(): void {
   if (b !== met.shown) {
     met.shown = b;
     drawBeats((b % met.n) + 1);
+    // 첫 박이면 메트로놈 화면 전체를 잠깐 번쩍
+    const face = $('metroFace');
+    face.classList.toggle('downbeat', b % met.n === 0 && met.n > 1);
+    if (b % met.n === 0) window.setTimeout(() => face.classList.remove('downbeat'), Math.min(150, met.iv * 500));
     $('metroInfo').textContent = '마디 ' + (Math.floor(b / met.n) + 1) + ' · ' + fmtTime(Math.floor(met.pos0 + t));
   }
 }
@@ -89,6 +93,7 @@ export function metroStop(): void {
     } catch {}
   });
   met.oscs = [];
+  $('metroFace').classList.remove('downbeat');
   if (was) {
     drawBeats(0);
     lamp('ready');

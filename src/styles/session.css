@@ -109,6 +109,12 @@
 .mem.on .dot {
   background: var(--ok);
 }
+.mem .kick {
+  margin-left: auto;
+  flex: none;
+  font-size: 11px;
+  padding: 2px 6px;
+}
 .mem.me {
   border-color: var(--accent);
 }

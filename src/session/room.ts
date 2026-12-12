@@ -217,10 +217,13 @@ function applyRoomSong(row: SessionRow, prev: SessionRow | null): void {
 // ----- 실시간 채널 -----
 /** 멤버 목록을 한 번이라도 받았는지 · 접속 정보만 보고 목록을 다시 받아 본 사람 (같은 사람으로 반복 조회하지 않게) */
 let membersLoaded = false;
+/** 방장이 나를 내보냈다는 알림을 받음 (나갈 때 안내 문구용) */
+let kickedMe = false;
 const askedFor = new Set<string>();
 function subscribeRoom(): void {
   const sid = S.sid!;
   membersLoaded = false;
+  kickedMe = false;
   askedFor.clear();
   let first = true;
   S.ch = sb()
@@ -237,6 +240,11 @@ function subscribeRoom(): void {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'session_members', filter: 'session_id=eq.' + sid }, () => loadMembers())
     .on('broadcast', { event: 'take' }, (m) => onTake(m.payload as TakeSignal))
     .on('broadcast', { event: 'stop' }, (m) => onStopSignal(m.payload as TakeSignal))
+    // 방장이 누군가를 내보냄 — 누가 보냈든 DB 멤버 목록으로 확인한다 (목록에 없으면 loadMembers 가 방에서 나감)
+    .on('broadcast', { event: 'kick' }, (m) => {
+      if ((m.payload as { uid?: string }).uid === cloud.user!.id) kickedMe = true;
+      loadMembers();
+    })
     .on('broadcast', { event: 'rtc' }, (m) => {
       onRtc(m.payload as RtcMsg);
     })
@@ -288,6 +296,24 @@ function onRoomRow(row: SessionRow | null): void {
   if (row.state === 'lobby' && prev && prev.state === 'recording') onStopSignal({ take: row.take });
   emit('sess:render');
 }
+/** 방장: 멤버 내보내기. 그 사람의 녹음 트랙은 남겨 둔다 (지우려면 믹서에서 삭제) */
+export async function kickMember(uid: string): Promise<void> {
+  const sid = S.sid;
+  if (!sid || !S.isHost || uid === cloud.user!.id) return;
+  const name = S.members.find((m) => m.user_id === uid)?.name || '참여자';
+  try {
+    await q(sb().from('session_members').delete().eq('session_id', sid).eq('user_id', uid));
+  } catch (e) {
+    sessMsg('내보내지 못했습니다: ' + errText(e));
+    return;
+  }
+  // DELETE 변경 알림은 필터가 안 걸려 못 받을 수 있어서 채널로도 알린다
+  S.ch?.send({ type: 'broadcast', event: 'kick', payload: { uid } }).catch(() => {});
+  if (S.sid !== sid) return;
+  S.members = S.members.filter((m) => m.user_id !== uid);
+  emit('sess:members');
+  sessMsg(name + ' 님을 방에서 내보냈습니다.');
+}
 function loadMembers(): void {
   const sid = S.sid;
   if (!sid) return;
@@ -305,7 +331,9 @@ function loadMembers(): void {
       const me = S.members.find((m) => m.user_id === cloud.user!.id);
       if (me && document.activeElement !== $('sessInst')) $input('sessInst').value = me.instrument || '';
       if (!me) {
-        leaveRoom().then(() => sessMsg('방에서 나가졌습니다.'));
+        const msg = kickedMe ? '방장이 방에서 내보냈습니다.' : '방에서 나가졌습니다.';
+        kickedMe = false;
+        leaveRoom().then(() => sessMsg(msg));
         return;
       }
       emit('sess:members');

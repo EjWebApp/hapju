@@ -210,10 +210,39 @@
   color: #fff;
   box-shadow: 0 0 24px #ff6a2b88;
 }
+/* 첫 박 칸은 꺼져 있을 때도 파란 테두리로 구분 */
+.beats i.first {
+  border: 2px solid var(--one);
+  color: var(--one);
+  font-weight: 700;
+}
 .beats i.on.first {
   background: var(--one);
   border-color: var(--one);
-  box-shadow: 0 0 24px #2f5bff88;
+  color: #fff;
+  box-shadow:
+    0 0 0 3px #2f5bff55,
+    0 0 40px #2f5bffcc;
+  transform: scaleY(1.12);
+}
+.beats i {
+  transition:
+    background 60ms,
+    transform 80ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .beats i.on.first {
+    transform: none;
+  }
+}
+
+/* 메트로놈 화면: 첫 박마다 파랗게 번쩍 */
+.metro-face {
+  transition: background 120ms ease-out;
+}
+.metro-face.downbeat {
+  background: var(--one);
+  transition: none;
 }
 
 /* 초대받아 들어온 참여자(방장 아님)는 재생을 직접 조작하지 않습니다 */

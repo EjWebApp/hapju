@@ -6,7 +6,7 @@ import { audio } from '../player/audio';
 import { app } from '../state';
 import type { SessionRow } from '../types';
 import { renderTracks } from './mixer';
-import { joinByCode } from './room';
+import { joinByCode, kickMember } from './room';
 import { R, S, T } from './state';
 
 /** 방 이름: 곡 제목, 메트로놈 방이면 템포 */
@@ -97,6 +97,26 @@ function renderMembers(): void {
       .join(' · ');
     li.append(dot, nm, sub);
     if (m.user_id === me) li.classList.add('me');
+    else if (S.isHost) {
+      // 방장만: 내보내기 (두 번 눌러 확인)
+      const key = 'kick:' + m.user_id;
+      const kb = document.createElement('button');
+      kb.type = 'button';
+      kb.className = 'del kick';
+      kb.textContent = S.armed === key ? '내보내기 확인' : '내보내기';
+      kb.title = nm.textContent + ' 님을 방에서 내보내기';
+      kb.addEventListener('click', () => {
+        if (S.armed !== key) {
+          S.armed = key;
+          renderMembers();
+          return;
+        }
+        S.armed = null;
+        kb.disabled = true;
+        kickMember(m.user_id);
+      });
+      li.appendChild(kb);
+    }
     ul.appendChild(li);
   });
 }

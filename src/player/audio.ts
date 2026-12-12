@@ -19,13 +19,34 @@ export function click(at: number, accent: boolean): OscillatorNode {
   const o = ctx.createOscillator(),
     g = ctx.createGain();
   o.type = 'square';
-  o.frequency.value = accent ? 1568 : 1047;
-  const v = parseFloat(el.vol.value) * 0.5;
+  // 첫 박은 한 옥타브 이상 높고, 더 크고, 더 길게 울려 확실히 구분되게
+  o.frequency.value = accent ? 2093 : 1047;
+  const vol = parseFloat(el.vol.value);
+  const v = vol * (accent ? 0.8 : 0.35);
+  const len = accent ? 0.12 : 0.06;
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0002), at + 0.003);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
   o.connect(g).connect(ctx.destination);
   o.start(at);
-  o.stop(at + 0.09);
+  o.stop(at + len + 0.02);
+  if (accent) {
+    // 낮은 바디음을 겹쳐 '쿵' 하는 무게감 추가 (o 를 멈추면 같이 멈추도록 onended 로 묶음)
+    const b = ctx.createOscillator(),
+      bg = ctx.createGain();
+    b.type = 'triangle';
+    b.frequency.value = 880;
+    bg.gain.setValueAtTime(0.0001, at);
+    bg.gain.exponentialRampToValueAtTime(Math.max(vol * 0.6, 0.0002), at + 0.003);
+    bg.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    b.connect(bg).connect(ctx.destination);
+    b.start(at);
+    b.stop(at + len + 0.02);
+    o.addEventListener('ended', () => {
+      try {
+        b.stop();
+      } catch {}
+    });
+  }
   return o;
 }
