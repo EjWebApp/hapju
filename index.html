@@ -110,19 +110,19 @@
             <details class="more">
               <summary>시작 위치 · 싱크</summary>
               <div class="more-body">
-            <div class="two">
-              <div>
-                <label class="cap" for="start">Start · 시작</label>
-                <div class="joined">
-                  <input type="text" id="start" value="0" inputmode="decimal" title="초 또는 분:초" />
-                  <button type="button" id="useNow" title="현재 재생 위치를 시작 위치로">현재</button>
+                <div class="two">
+                  <div>
+                    <label class="cap" for="start">Start · 시작</label>
+                    <div class="joined">
+                      <input type="text" id="start" value="0" inputmode="decimal" title="초 또는 분:초" />
+                      <button type="button" id="useNow" title="현재 재생 위치를 시작 위치로">현재</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="cap" for="offset">Sync · ms</label>
+                    <input type="number" class="field" id="offset" min="-1000" max="1000" step="10" value="0" style="margin-top: 6px" />
+                  </div>
                 </div>
-              </div>
-              <div>
-                <label class="cap" for="offset">Sync · ms</label>
-                <input type="number" class="field" id="offset" min="-1000" max="1000" step="10" value="0" style="margin-top: 6px" />
-              </div>
-            </div>
               </div>
             </details>
             <div>
@@ -132,31 +132,31 @@
             <details class="more">
               <summary>악보</summary>
               <div class="more-body">
-            <div>
-              <label class="cap" for="scoreUrl">Score · 악보 링크 (곡마다 저장)</label>
-              <input
-                type="text"
-                class="field"
-                id="scoreUrl"
-                placeholder="https://… 악보 이미지/PDF/페이지"
-                inputmode="url"
-                autocomplete="off"
-                spellcheck="false"
-                style="margin-top: 6px"
-              />
-            </div>
-            <div>
-              <div class="cap">Sheet · 악보 파일 (MusicXML) → 한 마디씩</div>
-              <div class="filerow">
-                <label>파일 선택<input type="file" id="scoreFile" accept=".musicxml,.xml,.mxl" /></label>
-                <span id="scoreFileName">없음 · .musicxml / .xml / .mxl</span>
-                <button type="button" id="scoreFileDel" disabled>빼기</button>
-              </div>
-            </div>
-            <div>
-              <label class="cap" for="bar">Bar · 시작 위치의 마디 번호</label>
-              <input type="number" class="field" id="bar" min="0" max="9999" step="1" value="1" style="margin-top: 6px" />
-            </div>
+                <div>
+                  <label class="cap" for="scoreUrl">Score · 악보 링크 (곡마다 저장)</label>
+                  <input
+                    type="text"
+                    class="field"
+                    id="scoreUrl"
+                    placeholder="https://… 악보 이미지/PDF/페이지"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    style="margin-top: 6px"
+                  />
+                </div>
+                <div>
+                  <div class="cap">Sheet · 악보 파일 (MusicXML) → 한 마디씩</div>
+                  <div class="filerow">
+                    <label>파일 선택<input type="file" id="scoreFile" accept=".musicxml,.xml,.mxl" /></label>
+                    <span id="scoreFileName">없음 · .musicxml / .xml / .mxl</span>
+                    <button type="button" id="scoreFileDel" disabled>빼기</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="cap" for="bar">Bar · 시작 위치의 마디 번호</label>
+                  <input type="number" class="field" id="bar" min="0" max="9999" step="1" value="1" style="margin-top: 6px" />
+                </div>
               </div>
             </details>
           </section>
@@ -195,17 +195,17 @@
               </div>
               <ul class="members" id="sessMembers" aria-label="참여자"></ul>
               <details class="more">
-              <summary>내 파트 · 녹음 보정</summary>
-              <div class="two">
-                <div>
-                  <label class="cap" for="sessInst">Part · 내 파트</label
-                  ><input type="text" class="field" id="sessInst" maxlength="20" placeholder="예: 기타" style="margin-top: 6px" />
+                <summary>내 파트 · 녹음 보정</summary>
+                <div class="two">
+                  <div>
+                    <label class="cap" for="sessInst">Part · 내 파트</label
+                    ><input type="text" class="field" id="sessInst" maxlength="20" placeholder="예: 기타" style="margin-top: 6px" />
+                  </div>
+                  <div>
+                    <label class="cap" for="sessLat" title="내 녹음이 늦게 들리면 값을 올리세요">Latency · 녹음 보정 ms</label
+                    ><input type="number" class="field" id="sessLat" value="0" step="5" min="-500" max="1000" style="margin-top: 6px" />
+                  </div>
                 </div>
-                <div>
-                  <label class="cap" for="sessLat" title="내 녹음이 늦게 들리면 값을 올리세요">Latency · 녹음 보정 ms</label
-                  ><input type="number" class="field" id="sessLat" value="0" step="5" min="-500" max="1000" style="margin-top: 6px" />
-                </div>
-              </div>
               </details>
               <div class="lrow">
                 <select id="micSel" aria-label="마이크"></select>
@@ -262,7 +262,13 @@
                 <input type="range" id="vidVol" min="0" max="100" step="1" value="100" />
               </div>
               <ul class="tracks" id="tracks"></ul>
-              <button type="button" id="mixPlay" hidden aria-pressed="false" title="영상·메트로놈 없이 들리는 트랙(볼륨·음소거·솔로·싱크 반영)만 처음부터 함께 재생">
+              <button
+                type="button"
+                id="mixPlay"
+                hidden
+                aria-pressed="false"
+                title="영상·메트로놈 없이 들리는 트랙(볼륨·음소거·솔로·싱크 반영)만 처음부터 함께 재생"
+              >
                 ▶ 모두 함께 듣기
               </button>
               <button type="button" id="mixDown" hidden title="지금 들리는 트랙(볼륨·음소거·솔로·싱크 반영)을 WAV 한 파일로 — 유튜브 소리는 들어가지 않아요">
