@@ -103,7 +103,10 @@
               <input type="hidden" id="beatsN" value="4" />
               <div class="pick" id="pick"></div>
             </div>
-            <div class="two" style="display: none">
+            <details class="more">
+              <summary>시작 위치 · 싱크</summary>
+              <div class="more-body">
+            <div class="two">
               <div>
                 <label class="cap" for="start">Start · 시작</label>
                 <div class="joined">
@@ -116,11 +119,16 @@
                 <input type="number" class="field" id="offset" min="-1000" max="1000" step="10" value="0" style="margin-top: 6px" />
               </div>
             </div>
+              </div>
+            </details>
             <div>
               <div class="cap lbl"><label for="vol">Click · 클릭음 크기</label><b id="volV"></b></div>
               <input type="range" id="vol" min="0" max="1" step="0.05" value="0.6" />
             </div>
-            <div style="display: none">
+            <details class="more">
+              <summary>악보</summary>
+              <div class="more-body">
+            <div>
               <label class="cap" for="scoreUrl">Score · 악보 링크 (곡마다 저장)</label>
               <input
                 type="text"
@@ -133,7 +141,7 @@
                 style="margin-top: 6px"
               />
             </div>
-            <div style="display: none">
+            <div>
               <div class="cap">Sheet · 악보 파일 (MusicXML) → 한 마디씩</div>
               <div class="filerow">
                 <label>파일 선택<input type="file" id="scoreFile" accept=".musicxml,.xml,.mxl" /></label>
@@ -141,10 +149,12 @@
                 <button type="button" id="scoreFileDel" disabled>빼기</button>
               </div>
             </div>
-            <div style="display: none">
+            <div>
               <label class="cap" for="bar">Bar · 시작 위치의 마디 번호</label>
               <input type="number" class="field" id="bar" min="0" max="9999" step="1" value="1" style="margin-top: 6px" />
             </div>
+              </div>
+            </details>
           </section>
 
           <section class="card" id="sessCard" aria-label="합주방">
@@ -168,7 +178,10 @@
                 />
                 <button type="submit" id="sessJoinBtn">참여</button>
               </form>
-              <ul id="sessList" aria-label="최근 합주방"></ul>
+              <details class="more" id="sessListBox" hidden>
+                <summary>최근 합주방</summary>
+                <ul id="sessList" aria-label="최근 합주방"></ul>
+              </details>
             </div>
             <div id="sessIn" hidden>
               <div class="sess-top">

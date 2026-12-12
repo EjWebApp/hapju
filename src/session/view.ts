@@ -54,6 +54,7 @@ export function sessRender(): void {
 function renderRooms(): void {
   const ul = $('sessList');
   ul.textContent = '';
+  $('sessListBox').hidden = !S.rooms.length;
   S.rooms.forEach((r) => {
     const li = document.createElement('li');
     li.className = 'room';

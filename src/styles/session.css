@@ -247,6 +247,14 @@ details.more > summary {
 details.more[open] > summary {
   margin-bottom: 8px;
 }
+.more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+details.more[hidden] {
+  display: none;
+}
 
 /* 초대 링크로 들어왔을 때 로그인 창 */
 .login-dlg {
