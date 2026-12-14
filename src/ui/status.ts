@@ -22,7 +22,6 @@ export function enable(on: boolean): void {
   on = on || app.metro;
   el.go.disabled = !on;
   el.pause.disabled = !on;
-  el.rewind.disabled = !on;
 }
 
 export function showUnmute(on: boolean): void {

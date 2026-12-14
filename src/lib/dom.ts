@@ -11,7 +11,6 @@ export const el = {
   form: $<HTMLFormElement>('loadForm'),
   go: $button('go'),
   pause: $button('pause'),
-  rewind: $button('rewind'),
   bpm: $input('bpm'),
   beatsN: $input('beatsN'),
   start: $input('start'),

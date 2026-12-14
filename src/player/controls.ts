@@ -66,13 +66,18 @@ export function initControls(): void {
     renderLib();
   });
 
-  el.go.addEventListener('click', () => (cnt.counting ? cancelCount() : startCount()));
+  // 카운트 후 재생: 항상 시작 위치로 돌아가서 카운트
+  el.go.addEventListener('click', function () {
+    if (cnt.counting) return cancelCount();
+    if (!tpReady()) return;
+    tpSeekStart();
+    startCount();
+  });
   el.pause.addEventListener('click', function () {
     cancelCount();
     tpPause();
-    setStatus('일시정지 — 다시 누르면 현재 위치에서 카운트 후 재생');
+    setStatus('일시정지 — 스페이스: 이어서 카운트 후 재생 · 카운트 후 재생 버튼: 시작 위치부터');
   });
-  el.rewind.addEventListener('click', rewind);
   el.useNow.addEventListener('click', function () {
     if (!yt.player || !yt.player.getCurrentTime) return;
     el.start.value = (Math.round(yt.player.getCurrentTime() * 10) / 10).toString();
