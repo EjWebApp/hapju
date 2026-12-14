@@ -111,6 +111,10 @@
 .two > * {
   min-width: 0;
 }
+/* 구간반복(END·체크박스)은 유튜브 영상 탭에서만 */
+body.metro .yt-only {
+  display: none;
+}
 .field {
   width: 100%;
   background: var(--bg);
