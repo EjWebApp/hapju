@@ -1,6 +1,6 @@
 // ---------- 재생 버튼 · 링크 불러오기 · 탭 템포 · 단축키 ----------
 import { el, isTextField } from '../lib/dom';
-import { clamp } from '../lib/util';
+import { clamp, fmtTime } from '../lib/util';
 import { parseYouTube } from '../lib/youtube-url';
 import { renderLib } from '../library/view';
 import { app, cnt, yt } from '../state';
@@ -8,7 +8,7 @@ import { setStatus } from '../ui/status';
 import { cancelCount, startCount } from './countin';
 import { setMetro } from './metro';
 import { tpPause, tpPlaying, tpReady, tpSeekStart } from './transport';
-import { S } from '../session/state';
+import { R, S } from '../session/state';
 import { getEnd, getRate, getStart, onSettings, save } from './settings';
 import { isPlaying, loadVideo, videoTime } from './youtube';
 
@@ -90,10 +90,21 @@ export function initControls(): void {
     onSettings();
   });
 
+  // 구간반복을 켰는데 끝 위치가 비었거나 시작 위치보다 앞이면 알려 줌
+  function checkLoop(): void {
+    if (!el.loop.checked || app.metro) return;
+    if (!el.end.value.trim()) setStatus('구간반복: 끝 위치(END)를 넣어 주세요.');
+    else if (!getEnd()) setStatus('구간반복: 끝 위치(END)가 시작 위치(START)보다 뒤여야 합니다.');
+    else setStatus('구간반복: ' + fmtTime(getStart()) + ' ~ ' + fmtTime(getEnd()));
+  }
+  (['loop', 'start', 'end'] as const).forEach((k) => el[k].addEventListener('change', checkLoop));
+  el.useNowEnd.addEventListener('click', checkLoop);
+
   // ---------- 구간반복: 끝 위치에 닿으면 시작 위치로 돌아가 카운트 후 다시 ----------
-  // 혼자 연습할 때만 (합주방에서는 모두의 재생·녹음 시간이 어긋나므로 쓰지 않음)
+  // 합주방에 있어도 혼자 연습할 때는 반복. 녹음 중·방 전체 테이크 중·참여자 화면에서는 시간이 어긋나므로 쓰지 않음
   setInterval(function () {
-    if (!el.loop.checked || app.metro || S.sid || !yt.ready || cnt.counting || !isPlaying()) return;
+    if (!el.loop.checked || app.metro || !yt.ready || cnt.counting || !isPlaying()) return;
+    if (R.rec || (S.row && S.row.state === 'recording') || document.body.classList.contains('guest')) return;
     const end = getEnd();
     if (!end) return;
     const t = videoTime();
