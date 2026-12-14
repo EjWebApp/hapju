@@ -6,7 +6,7 @@ import { app, yt } from '../state';
 import type { SongSettings } from '../types';
 
 const KEY = 'countin-player-v1';
-const FIELDS = ['url', 'bpm', 'beatsN', 'start', 'offset', 'vol', 'scoreUrl', 'bar'] as const;
+const FIELDS = ['url', 'bpm', 'beatsN', 'start', 'end', 'offset', 'vol', 'scoreUrl', 'bar'] as const;
 
 export function save(): void {
   try {
@@ -17,6 +17,8 @@ export function save(): void {
         bpm: el.bpm.value,
         beatsN: el.beatsN.value,
         start: el.start.value,
+        end: el.end.value,
+        loop: el.loop.checked,
         offset: el.offset.value,
         vol: el.vol.value,
         scoreUrl: el.scoreUrl.value,
@@ -30,6 +32,7 @@ function restore(): void {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!s) return;
     for (const k of FIELDS) if (s[k] != null) el[k].value = s[k];
+    el.loop.checked = !!s.loop;
   } catch {}
 }
 
@@ -54,6 +57,11 @@ export function updateEff(): void {
 export const getBeats = (): number => clamp(parseInt(el.beatsN.value, 10) || 4, 1, 16);
 export const getOffset = (): number => clamp(parseFloat(el.offset.value) || 0, -1000, 1000);
 export const getStart = (): number => Math.max(0, parseTime(el.start.value));
+/** 구간반복 끝 위치(초). 비었거나 시작 위치보다 앞이면 0 (= 끝까지) */
+export function getEnd(): number {
+  const e = parseTime(el.end.value);
+  return e > getStart() ? e : 0;
+}
 export const getBar = (): number => {
   const v = parseInt(el.bar.value, 10);
   return Number.isFinite(v) ? clamp(v, 0, 9999) : 1;
@@ -63,6 +71,7 @@ export const curSettings = (): SongSettings => ({
   bpm: getBpm(),
   beats: getBeats(),
   start: getStart(),
+  end: getEnd(),
   offset: getOffset(),
   score: el.scoreUrl.value.trim(),
   bar: getBar(),
@@ -77,6 +86,6 @@ export function onSettings(): void {
 
 export function initSettings(): void {
   restore();
-  (['bpm', 'beatsN', 'start', 'offset', 'vol', 'scoreUrl', 'bar'] as const).forEach((k) => el[k].addEventListener('change', onSettings));
+  (['bpm', 'beatsN', 'start', 'end', 'loop', 'offset', 'vol', 'scoreUrl', 'bar'] as const).forEach((k) => el[k].addEventListener('change', onSettings));
   el.bpm.addEventListener('input', updateEff);
 }

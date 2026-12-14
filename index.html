@@ -107,16 +107,26 @@
               <div class="pick" id="pick"></div>
             </div>
             <details class="more">
-              <summary>시작 위치 · 싱크</summary>
+              <summary>시작 위치 · 구간반복 · 싱크</summary>
               <div class="more-body">
                 <div class="two">
                   <div>
-                    <label class="cap" for="start">Start · 시작</label>
+                    <label class="cap" for="start">Start · 시작 (초)</label>
                     <div class="joined">
-                      <input type="text" id="start" value="0" inputmode="decimal" title="초 또는 분:초" />
+                      <input type="text" id="start" value="0" inputmode="decimal" placeholder="0:07" title="초 또는 분:초" />
                       <button type="button" id="useNow" title="현재 재생 위치를 시작 위치로">현재</button>
                     </div>
                   </div>
+                  <div>
+                    <label class="cap" for="end">End · 끝 (초)</label>
+                    <div class="joined">
+                      <input type="text" id="end" value="" inputmode="decimal" placeholder="없음" title="초 또는 분:초 · 비우면 끝까지" />
+                      <button type="button" id="useNowEnd" title="현재 재생 위치를 끝 위치로">현재</button>
+                    </div>
+                  </div>
+                </div>
+                <label class="chk"><input type="checkbox" id="loop" /> 구간반복 <span>(끝에 닿으면 시작 위치로 돌아가 카운트 후 다시)</span></label>
+                <div class="two">
                   <div>
                     <label class="cap" for="offset">Sync · ms</label>
                     <input type="number" class="field" id="offset" min="-1000" max="1000" step="10" value="0" style="margin-top: 6px" />

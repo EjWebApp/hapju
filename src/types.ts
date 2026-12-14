@@ -7,6 +7,8 @@ export interface SongSettings {
   bpm: number;
   beats: number;
   start: number;
+  /** 구간반복 끝 위치(초). 0 또는 없음 = 끝까지 */
+  end?: number;
   offset: number;
   score: string;
   bar: number;

@@ -8,8 +8,9 @@ import { setStatus } from '../ui/status';
 import { cancelCount, startCount } from './countin';
 import { setMetro } from './metro';
 import { tpPause, tpPlaying, tpReady, tpSeekStart } from './transport';
-import { getRate, getStart, onSettings, save } from './settings';
-import { loadVideo } from './youtube';
+import { S } from '../session/state';
+import { getEnd, getRate, getStart, onSettings, save } from './settings';
+import { isPlaying, loadVideo, videoTime } from './youtube';
 
 export function rewind(): void {
   if (!tpReady()) return;
@@ -83,6 +84,23 @@ export function initControls(): void {
     el.start.value = (Math.round(yt.player.getCurrentTime() * 10) / 10).toString();
     onSettings();
   });
+  el.useNowEnd.addEventListener('click', function () {
+    if (!yt.player || !yt.player.getCurrentTime) return;
+    el.end.value = (Math.round(yt.player.getCurrentTime() * 10) / 10).toString();
+    onSettings();
+  });
+
+  // ---------- 구간반복: 끝 위치에 닿으면 시작 위치로 돌아가 카운트 후 다시 ----------
+  // 혼자 연습할 때만 (합주방에서는 모두의 재생·녹음 시간이 어긋나므로 쓰지 않음)
+  setInterval(function () {
+    if (!el.loop.checked || app.metro || S.sid || !yt.ready || cnt.counting || !isPlaying()) return;
+    const end = getEnd();
+    if (!end) return;
+    const t = videoTime();
+    if (t == null || t < end) return;
+    tpSeekStart();
+    startCount();
+  }, 30);
 
   // ---------- 탭 템포 ----------
   let taps: number[] = [];

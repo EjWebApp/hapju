@@ -108,6 +108,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.two > * {
+  min-width: 0;
+}
 .field {
   width: 100%;
   background: var(--bg);

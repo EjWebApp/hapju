@@ -50,6 +50,7 @@ function applySettings(o: SongSettings & { vid: string }): void {
   el.bpm.value = String(o.bpm);
   el.beatsN.value = String(o.beats);
   el.start.value = String(o.start);
+  el.end.value = o.end ? String(o.end) : '';
   el.offset.value = String(o.offset);
   el.scoreUrl.value = o.score || '';
   el.bar.value = String(o.bar != null ? o.bar : 1);
@@ -193,7 +194,7 @@ export function renderLib(): void {
       ' BPM · ' +
       s.beats +
       '박' +
-      (s.start ? ' · ' + fmtTime(s.start) + '부터' : '') +
+      (s.end ? ' · ' + fmtTime(s.start) + '~' + fmtTime(s.end) : s.start ? ' · ' + fmtTime(s.start) + '부터' : '') +
       (s.score ? ' · 악보 링크' : '') +
       (scoreVids.has(s.vid) ? ' · 악보 파일' : '');
     txt.append(t, m);
