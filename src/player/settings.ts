@@ -86,6 +86,17 @@ export function onSettings(): void {
 
 export function initSettings(): void {
   restore();
-  (['bpm', 'beatsN', 'start', 'end', 'loop', 'offset', 'vol', 'scoreUrl', 'bar'] as const).forEach((k) => el[k].addEventListener('change', onSettings));
+  // 칸을 벗어날 때(change)는 바로, 입력하는 중(input)에는 잠깐 멈추면 저장
+  let timer = 0;
+  const now = (): void => {
+    clearTimeout(timer);
+    onSettings();
+  };
+  const soon = (): void => {
+    clearTimeout(timer);
+    timer = window.setTimeout(onSettings, 400);
+  };
+  (['bpm', 'beatsN', 'start', 'end', 'loop', 'offset', 'vol', 'scoreUrl', 'bar'] as const).forEach((k) => el[k].addEventListener('change', now));
+  (['bpm', 'start', 'end', 'offset', 'vol', 'scoreUrl', 'bar'] as const).forEach((k) => el[k].addEventListener('input', soon));
   el.bpm.addEventListener('input', updateEff);
 }
