@@ -3,12 +3,19 @@ export interface Folder {
   id: string;
   name: string;
 }
+/** 구간 (초) */
+export interface Section {
+  s: number;
+  e: number;
+}
 export interface SongSettings {
   bpm: number;
   beats: number;
   start: number;
   /** 구간반복 끝 위치(초). 0 또는 없음 = 끝까지 */
   end?: number;
+  /** 저장해 둔 구간들 */
+  sections?: Section[];
   offset: number;
   score: string;
   bar: number;

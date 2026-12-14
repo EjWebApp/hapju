@@ -3,7 +3,8 @@ import { $, $button, $input, $select, btn, el } from '../lib/dom';
 import { on } from '../lib/bus';
 import { fmtTime, isVid, uid } from '../lib/util';
 import { drawBeats } from '../player/beats';
-import { curSettings, save } from '../player/settings';
+import { curSettings, save, secs } from '../player/settings';
+import { renderSections } from '../player/sections';
 import { setMetro } from '../player/metro';
 import { loadVideo } from '../player/youtube';
 import { scorePut } from '../score/cloud';
@@ -51,12 +52,14 @@ function applySettings(o: SongSettings & { vid: string }): void {
   el.beatsN.value = String(o.beats);
   el.start.value = String(o.start);
   el.end.value = o.end ? String(o.end) : '';
+  secs.list = Array.isArray(o.sections) ? o.sections.slice() : [];
   el.offset.value = String(o.offset);
   el.scoreUrl.value = o.score || '';
   el.bar.value = String(o.bar != null ? o.bar : 1);
   el.url.value = 'https://youtu.be/' + o.vid;
   drawBeats(0);
   save();
+  renderSections();
 }
 function openSong(s: Song): void {
   applySettings(s);

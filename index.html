@@ -125,6 +125,23 @@
                     </div>
                   </div>
                 </div>
+                <div class="yt-only">
+                  <div class="cap lbl"><span>Bars · 마디로 끝 맞추기</span><b id="barLen"></b></div>
+                  <div class="pick bars" id="barPick">
+                    <button type="button" data-n="1">1</button>
+                    <button type="button" data-n="2">2</button>
+                    <button type="button" data-n="4">4</button>
+                    <button type="button" data-n="8">8</button>
+                  </div>
+                  <div class="two bar-move">
+                    <button type="button" id="secPrev" title="같은 길이만큼 앞 구간으로">◀ 이전 구간</button>
+                    <button type="button" id="secNext" title="같은 길이만큼 다음 구간으로">다음 구간 ▶</button>
+                  </div>
+                </div>
+                <div class="secs yt-only">
+                  <div class="chips" id="secList"></div>
+                  <button type="button" id="secAdd" title="지금 START~END를 구간으로 저장">+ 구간 저장</button>
+                </div>
                 <label class="chk yt-only"><input type="checkbox" id="loop" /> 구간반복 <span>(끝에 닿으면 시작 위치로 돌아가 카운트 후 다시)</span></label>
                 <div class="two">
                   <div>

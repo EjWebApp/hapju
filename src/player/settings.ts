@@ -3,9 +3,12 @@ import { $, el } from '../lib/dom';
 import { emit } from '../lib/bus';
 import { clamp, parseTime } from '../lib/util';
 import { app, yt } from '../state';
-import type { SongSettings } from '../types';
+import type { Section, SongSettings } from '../types';
 
 const KEY = 'countin-player-v1';
+
+/** 지금 곡에 저장해 둔 구간들 */
+export const secs = { list: [] as Section[] };
 const FIELDS = ['url', 'bpm', 'beatsN', 'start', 'end', 'offset', 'vol', 'scoreUrl', 'bar'] as const;
 
 export function save(): void {
@@ -19,6 +22,7 @@ export function save(): void {
         start: el.start.value,
         end: el.end.value,
         loop: el.loop.checked,
+        sections: secs.list,
         offset: el.offset.value,
         vol: el.vol.value,
         scoreUrl: el.scoreUrl.value,
@@ -33,6 +37,7 @@ function restore(): void {
     if (!s) return;
     for (const k of FIELDS) if (s[k] != null) el[k].value = s[k];
     el.loop.checked = !!s.loop;
+    if (Array.isArray(s.sections)) secs.list = s.sections;
   } catch {}
 }
 
@@ -72,6 +77,7 @@ export const curSettings = (): SongSettings => ({
   beats: getBeats(),
   start: getStart(),
   end: getEnd(),
+  sections: secs.list.slice(),
   offset: getOffset(),
   score: el.scoreUrl.value.trim(),
   bar: getBar(),

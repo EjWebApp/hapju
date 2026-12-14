@@ -6,6 +6,7 @@ import { initLibrary, openLast, renderLib } from './library/view';
 import { initBeats } from './player/beats';
 import { initControls, initKeyboard } from './player/controls';
 import { initMetro } from './player/metro';
+import { initSections } from './player/sections';
 import { initSettings } from './player/settings';
 import { initYouTube } from './player/youtube';
 import { initLive } from './rtc/live';
@@ -20,6 +21,7 @@ import { initStatus } from './ui/status';
 
 initStatus();
 initSettings();
+initSections();
 initBeats();
 initStore();
 initYouTube();

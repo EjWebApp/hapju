@@ -111,6 +111,60 @@
 .two > * {
   min-width: 0;
 }
+/* 마디로 구간 맞추기 */
+.pick.bars {
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 0;
+}
+.bar-move {
+  margin-top: 6px;
+}
+.bar-move button {
+  height: 32px;
+  border-radius: 6px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--text2);
+  font-size: 12px;
+}
+/* 저장한 구간 */
+.secs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.secs .chips:empty {
+  display: none;
+}
+.sec {
+  display: inline-flex;
+  align-items: center;
+}
+.sec .chip {
+  font-family: var(--mono);
+  border-radius: 999px 0 0 999px;
+  border-right: 0;
+}
+.sec-del {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0 999px 999px 0;
+  padding: 4px 8px 4px 6px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.sec-del:hover {
+  color: var(--accent);
+}
+#secAdd {
+  background: var(--soft);
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--text2);
+}
 /* 구간반복(END·체크박스)은 유튜브 영상 탭에서만 */
 body.metro .yt-only {
   display: none;

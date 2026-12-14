@@ -9,7 +9,8 @@ import { cancelCount, startCount } from './countin';
 import { setMetro } from './metro';
 import { tpPause, tpPlaying, tpReady, tpSeekStart } from './transport';
 import { R, S } from '../session/state';
-import { getEnd, getRate, getStart, onSettings, save } from './settings';
+import { renderSections } from './sections';
+import { getEnd, getRate, getStart, onSettings, save, secs } from './settings';
 import { isPlaying, loadVideo, videoTime } from './youtube';
 
 export function rewind(): void {
@@ -61,6 +62,9 @@ export function initControls(): void {
     if (p.id !== app.curVid) {
       el.scoreUrl.value = '';
       el.bar.value = '1';
+      el.end.value = '';
+      secs.list = [];
+      renderSections();
       save();
     }
     loadVideo(p.id, getStart());
