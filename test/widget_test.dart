@@ -4,113 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hapju/audio/beat_engine.dart';
 import 'package:hapju/audio/click_sounds.dart';
 import 'package:hapju/auth/auth_service.dart';
-import 'package:hapju/backend/backend.dart';
 import 'package:hapju/models/models.dart';
 import 'package:hapju/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 메모리 안의 서버. 보낸 값은 실제처럼 JSON 을 거친다.
-class Hub {
-  List<Band> bands = [];
-  final links = <HubLink>[];
-
-  void presence() {
-    final people = <String, List<Map<String, dynamic>>>{};
-    for (final l in links) {
-      final s = l.state;
-      if (s != null) (people[l.uid] ??= []).add(_copy(s));
-    }
-    for (final l in [...links]) {
-      l.onPresence(people);
-    }
-  }
-}
-
-Map<String, dynamic> _copy(Map<String, dynamic> m) =>
-    jsonDecode(jsonEncode(m)) as Map<String, dynamic>;
-
-class HubLink implements BandLink {
-  HubLink(this.hub, this.uid, this.onPresence, this.onMessage);
-  final Hub hub;
-  final String uid;
-  final void Function(Map<String, List<Map<String, dynamic>>>) onPresence;
-  final void Function(String, Map<String, dynamic>) onMessage;
-  Map<String, dynamic>? state;
-
-  @override
-  void track(Map<String, dynamic> payload) {
-    state = payload;
-    if (hub.links.contains(this)) hub.presence();
-  }
-
-  @override
-  void send(String event, Map<String, dynamic> payload) {
-    for (final l in [...hub.links]) {
-      if (l != this) l.onMessage(event, _copy(payload));
-    }
-  }
-
-  @override
-  void close() {
-    hub.links.remove(this);
-    hub.presence();
-  }
-}
-
-class FakeBackend implements Backend {
-  FakeBackend(this.hub, this.userId, {this.ready = true, this.skewMs = 0});
-  final Hub hub;
-  @override
-  final String userId;
-  final bool ready;
-  final double skewMs;
-  final practiced = <int>[];
-
-  @override
-  Future<List<Band>> bands() async {
-    if (!ready) throw BackendNotReady();
-    return hub.bands
-        .where((b) => b.members.any((m) => m.id == userId))
-        .toList();
-  }
-
-  @override
-  Future<String> createBand(String name, String part) async => 'x';
-  @override
-  Future<String> joinBand(String code, String part) async =>
-      throw const BackendError('그 코드의 밴드를 찾지 못했어요');
-  @override
-  Future<void> leaveBand(Band band) async {}
-  @override
-  Future<List<Song>> librarySongs() async => const [];
-  @override
-  Future<Map<DateTime, int>> practiceDays() async => {};
-  @override
-  Future<void> addPractice(DateTime day, int seconds) async =>
-      practiced.add(seconds);
-  @override
-  Future<double> serverNow() async =>
-      DateTime.now().millisecondsSinceEpoch + skewMs;
-
-  @override
-  BandLink openLink(
-    String bandId, {
-    required void Function(Map<String, List<Map<String, dynamic>>>) onPresence,
-    required void Function(String, Map<String, dynamic>) onMessage,
-    required void Function(bool) onStatus,
-  }) {
-    final link = HubLink(hub, userId, onPresence, onMessage);
-    Future<void>.microtask(() {
-      hub.links.add(link);
-      onStatus(true);
-      hub.presence();
-    });
-    return link;
-  }
-}
-
-Future<void> settle([int ms = 5]) =>
-    Future<void>.delayed(Duration(milliseconds: ms));
+import 'fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -187,8 +85,8 @@ void main() {
       expect(member.joined!.live, isTrue);
       // 멤버의 서버 시각은 자기 시계 + 3초로 계산돼야 한다.
       expect(member.serverNowMs - leader.serverNowMs, closeTo(3000, 30));
-      expect(a.startAtMs - leader.serverNowMs,
-          closeTo(AppState.startLeadMs, 30));
+      expect(
+          a.startAtMs - leader.serverNowMs, closeTo(AppState.startLeadMs, 30));
       leader.pauseAll(atSec: 12.5);
       expect(member.joined!.cue, isNull);
       expect(member.joined!.posSec, 12.5);
@@ -315,8 +213,14 @@ void main() {
   });
 
   test('웹의 내 노래를 읽는다', () {
-    final s = Song.fromLibrary(
-        {'vid': 'r-Z8KuwI7Gc', 'title': '곡', 'bpm': 92.4, 'beats': 3, 'start': 10, 'end': 20})!;
+    final s = Song.fromLibrary({
+      'vid': 'r-Z8KuwI7Gc',
+      'title': '곡',
+      'bpm': 92.4,
+      'beats': 3,
+      'start': 10,
+      'end': 20
+    })!;
     expect((s.bpm, s.beats, s.startSec, s.endSec), (92, 3, 10, 20));
     expect(Song.fromLibrary({'vid': 'bad'}), isNull);
   });

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
+import '../models/recording.dart';
 import 'backend.dart';
 
 class SupabaseBackend implements Backend {
@@ -14,9 +15,10 @@ class SupabaseBackend implements Backend {
   @override
   final String userId;
 
-  Future<T> _guard<T>(Future<T> Function() run) async {
+  Future<T> _guard<T>(Future<T> Function() run,
+      {Duration timeout = const Duration(seconds: 15)}) async {
     try {
-      return await run().timeout(const Duration(seconds: 15));
+      return await run().timeout(timeout);
     } on PostgrestException catch (e) {
       // 테이블·함수가 없을 때의 코드
       if (const {'42P01', '42883', 'PGRST202', 'PGRST205'}.contains(e.code)) {
@@ -27,6 +29,9 @@ class SupabaseBackend implements Backend {
       }
       debugPrint('서버 오류: ${e.code} ${e.message}');
       throw const BackendError('서버에서 처리하지 못했어요. 다시 시도해 주세요');
+    } on StorageException catch (e) {
+      debugPrint('저장소 오류: ${e.statusCode} ${e.message}');
+      throw const BackendError('녹음 파일을 주고받지 못했어요. 다시 시도해 주세요');
     } on BackendError {
       rethrow;
     } catch (e) {
@@ -123,6 +128,113 @@ class SupabaseBackend implements Backend {
           'p_day': day.toIso8601String().substring(0, 10),
           'p_seconds': seconds,
         });
+      });
+
+  static const _fileTimeout = Duration(minutes: 5);
+  static const _roomColumns =
+      'id, code, host_id, vid, title, bpm, beats, start_sec, created_at';
+
+  StorageFileApi get _files => _client.storage.from('recordings');
+
+  @override
+  Future<RecRoom> createRoom(RecRoom draft) => _guard(() async {
+        for (var i = 0;; i++) {
+          try {
+            final row = await _client
+                .from('sessions')
+                .insert({
+                  'vid': draft.videoId,
+                  'title': draft.videoId == null ? '' : draft.title,
+                  'bpm': draft.bpm,
+                  'beats': draft.beats,
+                  'start_sec': draft.startSec,
+                })
+                .select(_roomColumns)
+                .single();
+            return RecRoom.fromJson(row)!;
+          } on PostgrestException catch (e) {
+            // 방 코드가 우연히 겹쳤으면 다시 만든다.
+            if (e.code != '23505' || i == 2) rethrow;
+          }
+        }
+      });
+
+  @override
+  Future<RecRoom> joinRoom(String code) => _guard(() async {
+        final r = await _client.rpc<Map<String, dynamic>>('join_session',
+            params: {'p_code': code});
+        return RecRoom.fromJson(r)!;
+      });
+
+  @override
+  Future<List<RecRoom>> rooms() => _guard(() async {
+        final rows = await _client
+            .from('sessions')
+            .select('$_roomColumns, tracks(id)')
+            .order('created_at', ascending: false)
+            .limit(200);
+        return rows
+            .map(RecRoom.fromJson)
+            .whereType<RecRoom>()
+            .where((r) => r.trackCount > 0)
+            .toList();
+      });
+
+  @override
+  Future<void> deleteRoom(RecRoom room) => _guard(() async {
+        final rows = await _client
+            .from('tracks')
+            .select('path')
+            .eq('session_id', room.id);
+        final paths = [for (final r in rows) r['path'] as String];
+        if (paths.isNotEmpty) await _files.remove(paths);
+        await _client.from('sessions').delete().eq('id', room.id);
+      }, timeout: const Duration(minutes: 1));
+
+  @override
+  Future<List<Track>> tracks(String roomId) => _guard(() async {
+        final rows = await _client
+            .from('tracks')
+            .select()
+            .eq('session_id', roomId)
+            .order('take', ascending: true)
+            .order('created_at', ascending: true);
+        return rows.map(Track.fromJson).toList();
+      });
+
+  @override
+  Future<void> uploadTrack(Track track, Uint8List wav) => _guard(() async {
+        try {
+          await _files.uploadBinary(track.path, wav,
+              fileOptions: const FileOptions(contentType: 'audio/wav'));
+        } on StorageException catch (e) {
+          // 다시 시도할 때 파일은 이미 올라가 있을 수 있다.
+          if (e.statusCode != '409') rethrow;
+        }
+        try {
+          await _client.from('tracks').insert(track.toInsert());
+        } on PostgrestException catch (e) {
+          if (e.code != '23505') rethrow;
+        }
+      }, timeout: _fileTimeout);
+
+  @override
+  Future<Uint8List> downloadTrack(Track track) =>
+      _guard(() => _files.download(track.path), timeout: _fileTimeout);
+
+  @override
+  Future<void> saveMix(Track track) => _guard(() async {
+        await _client.from('tracks').update({
+          'gain': track.gain,
+          'muted': track.muted,
+          'offset_ms': track.offsetMs,
+        }).eq('id', track.id);
+      });
+
+  @override
+  Future<void> deleteTrack(Track track) => _guard(() async {
+        await _files.remove([track.path]);
+        await _client.from('tracks').delete().eq('id', track.id);
       });
 
   @override

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
+import '../audio/beat_engine.dart';
+
 /// 유튜브 영상 패널. youtube_player_iframe 사용 부분을 이 파일에만 모아 두었다.
 /// 패키지가 바뀌어 API 가 달라지면 이 파일만 고치면 된다.
 class VideoPanel extends StatefulWidget {
@@ -53,6 +55,17 @@ class VideoPanelState extends State<VideoPanel> {
   /// 지금 재생 위치(초). 아직 준비되지 않았으면 null.
   Future<double?> position() => _read(() => _controller.currentTime);
 
+  /// 재생 중인 영상이 시각 at([BeatEngine.seconds])에 pos 초였다. 오차는 최대 error 초.
+  /// 재생 중이 아니면 null.
+  Future<({double at, double pos, double error})?> clock() async {
+    if (!playing) return null;
+    final before = BeatEngine.seconds;
+    final pos = await position();
+    final after = BeatEngine.seconds;
+    if (pos == null || !mounted || !playing) return null;
+    return (at: (before + after) / 2, pos: pos, error: (after - before) / 2);
+  }
+
   /// 영상 길이(초)
   Future<double?> duration() => _read(() => _controller.duration);
 
@@ -63,6 +76,8 @@ class VideoPanelState extends State<VideoPanel> {
       return null;
     }
   }
+
+  bool get playing => _controller.value.playerState == PlayerState.playing;
 
   bool get ended => _controller.value.playerState == PlayerState.ended;
 

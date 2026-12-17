@@ -42,6 +42,11 @@ class SessionStageState extends State<SessionStage> {
   Timer? _watch;
   bool _songStarted = false;
 
+  late final _rec = AppScope.read(context).rec;
+  bool _recording = false;
+  double _songStartedAt = 0;
+  Timer? _videoClock;
+
   Future<double?> position() async => await _video.currentState?.position();
 
   @override
@@ -68,6 +73,7 @@ class SessionStageState extends State<SessionStage> {
     if (cue?.id == _cueId) return;
     _cueId = cue?.id;
     _watch?.cancel();
+    _finishTake();
     _songStarted = false;
     unawaited(_video.currentState?.pause());
     if (cue == null) {
@@ -77,6 +83,7 @@ class SessionStageState extends State<SessionStage> {
     final state = AppScope.read(context);
     final hasVideo = st.song != null;
     final sync = widget.syncMs / 1000;
+    _beginTake(cue, hasVideo);
     unawaited(_engine.start(
       bpm: st.bpm,
       perBar: st.timeSignature.beats,
@@ -88,6 +95,13 @@ class SessionStageState extends State<SessionStage> {
           (cue.startAtMs - state.serverNowMs) / 1000 + (hasVideo ? 0 : sync),
       onSong: (late) {
         _songStarted = true;
+        _songStartedAt = BeatEngine.seconds;
+        if (_recording) {
+          _rec.songStarted(
+            firstBeat: _engine.firstBeatAt - _engine.clockOffset,
+            songAt: _engine.songAt - _engine.clockOffset,
+          );
+        }
         unawaited(_video.currentState?.playFrom(cue.posSec + late));
       },
     ));
@@ -95,6 +109,43 @@ class SessionStageState extends State<SessionStage> {
       _watch = Timer.periodic(
           const Duration(milliseconds: 200), (_) => _watchEnd(cue.id));
     }
+  }
+
+  /// 이번 재생이 녹음 테이크이고 내 녹음이 켜져 있으면 마이크를 켠다.
+  void _beginTake(PlayCue cue, bool hasVideo) {
+    final state = AppScope.read(context), room = widget.session.room;
+    if (cue.take == 0 || room == null || !_rec.armed) return;
+    // 이미 시작한 테이크에 늦게 들어왔으면 앞이 잘리므로 녹음하지 않는다.
+    if (cue.startAtMs - state.serverNowMs < 250) return;
+    _recording = true;
+    unawaited(_rec.begin(
+      room: room,
+      take: cue.take,
+      from: cue.posSec,
+      name: state.myName,
+      part: state.myPart,
+    ));
+    if (!hasVideo) return;
+    // 녹음과 영상의 정확한 관계를 알 수 있게 영상 위치를 모은다.
+    var busy = false;
+    _videoClock =
+        Timer.periodic(const Duration(milliseconds: 100), (timer) async {
+      final v = _video.currentState;
+      if (busy || v == null || !_songStarted) return;
+      // 재생 직후에는 위치가 흔들리므로 잠깐 기다린다.
+      if (BeatEngine.seconds - _songStartedAt < 0.7) return;
+      busy = true;
+      final now = await v.clock();
+      busy = false;
+      if (now != null && timer.isActive) _rec.videoAt(now);
+    });
+  }
+
+  void _finishTake() {
+    _videoClock?.cancel();
+    if (!_recording) return;
+    _recording = false;
+    unawaited(_rec.finish());
   }
 
   /// 리더 기기가 구간 끝이나 영상 끝을 보고 다음 동작을 정한다.
@@ -107,7 +158,12 @@ class SessionStageState extends State<SessionStage> {
     final state = AppScope.read(context);
     if (st.loopReady && pos >= st.loopEndSec && pos < st.loopEndSec + 5) {
       _watch?.cancel();
-      state.playAll(fromSec: st.loopStartSec.toDouble());
+      // 녹음 중이면 반복하지 않고 구간 한 번으로 끝낸다.
+      if (state.takeRunning) {
+        state.pauseAll(atSec: st.loopStartSec.toDouble());
+      } else {
+        unawaited(state.playAll(fromSec: st.loopStartSec.toDouble()));
+      }
     } else if (v.ended) {
       _watch?.cancel();
       state.pauseAll(atSec: st.playFromSec.toDouble());
@@ -117,6 +173,7 @@ class SessionStageState extends State<SessionStage> {
   @override
   void dispose() {
     _watch?.cancel();
+    _finishTake();
     _engine.dispose();
     super.dispose();
   }

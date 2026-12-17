@@ -7,6 +7,7 @@ import '../theme/hapju_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/pulse_rings.dart';
 import 'band_sheets.dart';
+import 'recordings_screen.dart';
 
 /// C1 홈
 class HomeScreen extends StatelessWidget {
@@ -95,6 +96,15 @@ class HomeScreen extends StatelessWidget {
                             letterSpacing: 0)),
                   ),
                 ),
+              SettingRow(
+                label: '녹음',
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => const RecordingsScreen())),
+                trailing: const Icon(Icons.chevron_right,
+                    color: HapjuColors.textMuted, size: 20),
+              ),
               const SizedBox(height: 24),
               _ModeButton(
                 label: '합주',

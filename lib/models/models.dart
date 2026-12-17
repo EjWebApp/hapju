@@ -1,5 +1,7 @@
 // Hapju 데이터 모델.
 
+import 'recording.dart';
+
 enum InviteStatus {
   /// 아직 초대하지 않음
   none,
@@ -237,6 +239,7 @@ class PlayCue {
     required this.startAtMs,
     required this.posSec,
     required this.countIn,
+    this.take = 0,
   });
 
   static PlayCue? fromJson(Object? j) {
@@ -248,6 +251,7 @@ class PlayCue {
       startAtMs: at.toDouble(),
       posSec: _num(j['posSec'])?.toDouble() ?? 0,
       countIn: _num(j['countIn'])?.round() ?? 0,
+      take: _num(j['take'])?.toInt() ?? 0,
     );
   }
 
@@ -260,11 +264,15 @@ class PlayCue {
   final double posSec;
   final int countIn;
 
+  /// 몇 번째 녹음인지. 0 이면 녹음하지 않는 재생.
+  final int take;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'startAtMs': startAtMs,
         'posSec': posSec,
         'countIn': countIn,
+        'take': take,
       };
 }
 
@@ -279,6 +287,8 @@ class HostSession {
     this.live = false,
     this.cue,
     this.posSec = 0,
+    this.room,
+    this.recording = false,
   });
 
   static HostSession? fromJson(Object? json) {
@@ -299,6 +309,8 @@ class HostSession {
       live: j['live'] == true,
       cue: PlayCue.fromJson(j['cue']),
       posSec: _num(j['posSec'])?.toDouble() ?? 0,
+      room: RecRoom.fromJson(j['room']),
+      recording: j['recording'] == true,
     );
   }
 
@@ -317,6 +329,12 @@ class HostSession {
   /// 멈춘 영상 위치(초)
   final double posSec;
 
+  /// 이 합주의 녹음이 모이는 방. 리더가 녹음을 켜면 생긴다.
+  final RecRoom? room;
+
+  /// 다음 재생부터 녹음하는지
+  final bool recording;
+
   Map<String, dynamic> toJson() => {
         'sid': sid,
         'leaderId': leaderId,
@@ -326,6 +344,8 @@ class HostSession {
         'live': live,
         'cue': cue?.toJson(),
         'posSec': posSec,
+        'room': room?.toJson(),
+        'recording': recording,
       };
 }
 

@@ -396,7 +396,7 @@ class AccentSwitch extends StatelessWidget {
   });
 
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
   final Color accent;
   final String semanticLabel;
 
@@ -412,6 +412,38 @@ class AccentSwitch extends StatelessWidget {
         inactiveThumbColor: HapjuColors.textMuted,
         inactiveTrackColor: HapjuColors.surface3,
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+    );
+  }
+}
+
+/// 뒤로 가기와 제목이 있는 화면 위쪽
+class BackHeader extends StatelessWidget {
+  const BackHeader({super.key, required this.title, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: '뒤로',
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          ),
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: krStyle(20,
+                    weight: FontWeight.w800, letterSpacing: -0.02)),
+          ),
+          if (trailing != null) trailing!,
+        ],
       ),
     );
   }

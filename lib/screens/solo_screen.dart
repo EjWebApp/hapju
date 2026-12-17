@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../audio/beat_engine.dart';
 import '../models/models.dart';
+import '../models/recording.dart';
 import '../state/app_state.dart';
 import '../theme/hapju_theme.dart';
 import '../widgets/beat_field.dart';
 import '../widgets/common.dart';
 import '../widgets/song_picker.dart';
 import '../widgets/video_panel.dart';
+import 'room_screen.dart';
 
 enum SoloSource { youtube, metronome }
 
@@ -124,6 +126,27 @@ class _SoloScreenState extends State<SoloScreen> {
     _play();
   }
 
+  /// 지금 곡과 템포로 녹음 방을 연다.
+  Future<void> _openRecording() async {
+    final song = _source == SoloSource.youtube ? _state.solo : null;
+    if (_source == SoloSource.youtube && song == null) {
+      showNotice(context, '유튜브 링크를 먼저 불러와 주세요');
+      return;
+    }
+    await _stop();
+    if (!mounted) return;
+    await openRoom(
+      context,
+      RecRoom.draft(
+        title: song?.title ?? '메트로놈',
+        videoId: song?.videoId,
+        bpm: _state.soloBpm,
+        beats: 4,
+        startSec: song == null ? 0 : _loopStart.toDouble(),
+      ),
+    );
+  }
+
   /// 카운트를 세고 영상을 튼다. 메트로놈이면 카운트 뒤에도 계속 울린다.
   void _play() {
     final video = _hasVideo;
@@ -213,6 +236,9 @@ class _SoloScreenState extends State<SoloScreen> {
                                     weight: FontWeight.w800,
                                     letterSpacing: -0.02)),
                           ),
+                          OutlinePill(
+                              label: '녹음', onPressed: _openRecording),
+                          const SizedBox(width: 8),
                           OutlinePill(
                             label: '내 노래',
                             onPressed: () async {

@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../backend/backend.dart';
 import '../models/models.dart';
+import '../models/recording.dart';
+import 'recording_store.dart';
 
 /// 받은 초대장
 class Invite {
@@ -21,7 +23,9 @@ class Invite {
 /// - 접속 상태(presence): 누가 접속했는지, 리더의 [HostSession], 참여 중인 합주 id
 /// - 메시지: host(합주 상태) · invite(초대) · reply(응답) · ask(멤버의 요청) · end(끝)
 class AppState extends ChangeNotifier {
-  AppState({DateTime Function()? now}) : _clock = now ?? DateTime.now;
+  AppState({DateTime Function()? now, RecordingStore? rec})
+      : _clock = now ?? DateTime.now,
+        rec = rec ?? RecordingStore();
 
   static const inviteTimeout = Duration(seconds: 30);
 
@@ -30,7 +34,11 @@ class AppState extends ChangeNotifier {
 
   final DateTime Function() _clock;
 
+  /// 녹음하기와 올리기
+  final RecordingStore rec;
+
   Backend? _backend;
+  Backend? get backend => _backend;
   BandLink? _link;
   String myName = '';
   String get myId => _backend?.userId ?? '';
@@ -45,6 +53,7 @@ class AppState extends ChangeNotifier {
     if (_backend?.userId == backend.userId) return;
     detach();
     _backend = backend;
+    rec.backend = backend;
     myName = name;
     loading = true;
     _changed();
@@ -55,6 +64,7 @@ class AppState extends ChangeNotifier {
   void detach() {
     _closeLink();
     _backend = null;
+    rec.reset();
     myName = '';
     bands = const [];
     band = null;
@@ -156,6 +166,10 @@ class AppState extends ChangeNotifier {
               status: _statusOf(m.id),
             ),
       ];
+
+  /// 밴드에서 내가 맡은 파트
+  String get myPart =>
+      band?.members.where((m) => m.id == myId).firstOrNull?.part ?? '';
 
   int get bandSize => band?.members.length ?? 0;
   int get onlineCount => band == null
@@ -333,7 +347,11 @@ class AppState extends ChangeNotifier {
         s.loop = song.endSec > song.startSec;
       });
 
+  /// 녹음하는 중에는 박자가 바뀌면 트랙끼리 어긋나므로 템포를 바꾸지 않는다.
+  bool get takeRunning => (_hosting?.cue?.take ?? 0) > 0;
+
   void setBpm(int bpm) {
+    if (takeRunning) return;
     settings.bpm = bpm.clamp(30, 300);
     _publishSoon(tempoChanged: true);
     _changed();
@@ -414,7 +432,12 @@ class AppState extends ChangeNotifier {
       members.where((m) => m.status != InviteStatus.none).length;
 
   void _publish(
-      {bool? live, PlayCue? cue, bool clearCue = false, double? posSec}) {
+      {bool? live,
+      PlayCue? cue,
+      bool clearCue = false,
+      double? posSec,
+      RecRoom? room,
+      bool? recording}) {
     final h = _hosting;
     if (h == null) return;
     _hostDebounce?.cancel();
@@ -427,6 +450,8 @@ class AppState extends ChangeNotifier {
       live: live ?? h.live,
       cue: clearCue ? null : cue ?? h.cue,
       posSec: posSec ?? h.posSec,
+      room: room ?? h.room,
+      recording: recording ?? h.recording,
     );
     _hosting = next;
     _link?.send('host', next.toJson());
@@ -449,12 +474,83 @@ class AppState extends ChangeNotifier {
   }
 
   int _cueId = 0;
-  PlayCue _newCue({required double posSec, required int countIn}) => PlayCue(
+  PlayCue _newCue(
+          {required double posSec, required int countIn, int take = 0}) =>
+      PlayCue(
         id: _cueId = max(_cueId + 1, _clock().millisecondsSinceEpoch),
         startAtMs: serverNowMs + startLeadMs,
         posSec: posSec,
         countIn: countIn,
+        take: take,
       );
+
+  // ── 합주 녹음 ──────────────────────────────────────────────
+  final Map<String, int> _takes = {};
+
+  /// 리더: 다음 재생부터 녹음할지. 실패하면 안내문을 돌려준다.
+  /// 켜면 녹음이 모일 방을 만들고, 멤버도 각자 녹음을 켤 수 있게 된다.
+  Future<String?> setRecording(bool on) async {
+    if (_hosting == null) return null;
+    if (!on) {
+      rec.setArmed(false);
+      _publish(recording: false);
+      _changed();
+      return null;
+    }
+    if (!await rec.allowMic()) return '마이크 권한을 허용해야 녹음할 수 있어요';
+    final problem = await _openRoom();
+    if (problem != null || _hosting == null) return problem;
+    rec.setArmed(true);
+    _publish(recording: true);
+    _changed();
+    return null;
+  }
+
+  /// 지금 곡에 맞는 녹음 방을 준비한다.
+  Future<String?> _openRoom() async {
+    final b = _backend, h = _hosting;
+    if (b == null || h == null) return null;
+    final beats = settings.timeSignature.beats, vid = settings.song?.videoId;
+    if (h.room?.fits(videoId: vid, bpm: settings.bpm, beats: beats) ?? false) {
+      return null;
+    }
+    try {
+      final room = await b.createRoom(RecRoom.draft(
+        title: settings.title,
+        videoId: vid,
+        bpm: settings.bpm,
+        beats: beats,
+        startSec: vid == null ? 0 : settings.playFromSec.toDouble(),
+      ));
+      if (_hosting?.sid == h.sid) _publish(room: room);
+      return null;
+    } on BackendNotReady {
+      return '서버에 녹음 기능이 아직 설정되지 않았어요';
+    } on BackendError catch (e) {
+      return e.message;
+    }
+  }
+
+  /// 멤버: 내 연주를 녹음할지
+  Future<String?> setMyRecording(bool on) async {
+    if (on && !await rec.allowMic()) return '마이크 권한을 허용해야 녹음할 수 있어요';
+    rec.setArmed(on && joined != null);
+    return null;
+  }
+
+  final Set<String> _entered = {};
+
+  /// 녹음하지 않는 멤버도 나중에 들을 수 있게 방에 들어가 둔다.
+  Future<void> _enterRoom(RecRoom? room) async {
+    final b = _backend;
+    if (b == null || room == null || !_entered.add(room.id)) return;
+    try {
+      await b.joinRoom(room.code);
+    } catch (e) {
+      _entered.remove(room.id);
+      debugPrint('녹음 방에 들어가지 못했습니다: $e');
+    }
+  }
 
   void startSession() {
     _publish(
@@ -463,13 +559,25 @@ class AppState extends ChangeNotifier {
   }
 
   /// 모든 기기에서 같은 순간에 카운트를 시작한다.
-  void playAll({double? fromSec}) {
+  /// 녹음이 켜져 있는데 시작하지 못하면 안내문을 돌려준다.
+  Future<String?> playAll({double? fromSec}) async {
+    if (_hosting?.recording ?? false) {
+      // 곡이 바뀌었으면 새 방에 모은다.
+      final problem = await _openRoom();
+      if (problem != null) return problem;
+    }
     final h = _hosting;
-    if (h == null) return;
+    if (h == null) return null;
+    final room = h.recording ? h.room : null;
     final from = fromSec ?? h.posSec;
+    final take = room == null
+        ? 0
+        : _takes.update(room.id, (n) => n + 1, ifAbsent: () => 1);
     _publish(
-        cue: _newCue(posSec: from, countIn: settings.countIn), posSec: from);
+        cue: _newCue(posSec: from, countIn: settings.countIn, take: take),
+        posSec: from);
     _changed();
+    return null;
   }
 
   void pauseAll({double? atSec}) {
@@ -485,6 +593,7 @@ class AppState extends ChangeNotifier {
     _expireTimer?.cancel();
     _link?.send('end', {'sid': h.sid, 'leaderId': h.leaderId});
     _hosting = null;
+    rec.setArmed(false);
     tempoRequest = null;
     _invitedAt.clear();
     _replies.clear();
@@ -537,7 +646,10 @@ class AppState extends ChangeNotifier {
     final old = _sessions[h.leaderId];
     if (old != null && old.sid == h.sid && old.rev >= h.rev) return;
     _sessions[h.leaderId] = h;
-    if (joined?.sid == h.sid) joined = h;
+    if (joined?.sid == h.sid) {
+      joined = h;
+      unawaited(_enterRoom(h.room));
+    }
   }
 
   /// 리더의 연결이 끊기면 잠깐 기다렸다가 닫는다.
@@ -581,6 +693,7 @@ class AppState extends ChangeNotifier {
     joined = s;
     closedReason = null;
     unawaited(_syncClock());
+    unawaited(_enterRoom(s.room));
     _link?.send('reply', {'sid': s.sid, 'uid': myId, 'accept': true});
     _track();
     _changed();
@@ -588,6 +701,7 @@ class AppState extends ChangeNotifier {
 
   void leaveSession() {
     joined = null;
+    rec.setArmed(false);
     closedReason = null;
     _leaderGone?.cancel();
     _leaderGone = null;
@@ -715,6 +829,8 @@ class AppState extends ChangeNotifier {
   Future<void> _loadPrefs() async {
     try {
       final p = _prefs ??= await SharedPreferences.getInstance();
+      rec.setLatency(
+          p.getInt('hapju.recLatency') ?? RecordingStore.defaultLatencyMs);
       final raw = p.getString(_key('solo'));
       if (raw == null) return;
       final j = jsonDecode(raw) as Map<String, dynamic>;
@@ -724,6 +840,11 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       debugPrint('저장한 값을 읽지 못했습니다: $e');
     }
+  }
+
+  void setRecLatency(int ms) {
+    rec.setLatency(ms);
+    unawaited(_prefs?.setInt('hapju.recLatency', rec.latencyMs));
   }
 
   void _saveSolo() {
@@ -743,6 +864,7 @@ class AppState extends ChangeNotifier {
     _expireTimer?.cancel();
     _hostDebounce?.cancel();
     _leaderGone?.cancel();
+    rec.dispose();
     super.dispose();
   }
 }

@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import '../models/models.dart';
+import '../models/recording.dart';
 
 /// DB 에 밴드 테이블이 아직 없음 (supabase/migrations 를 적용하기 전)
 class BackendNotReady implements Exception {}
@@ -25,6 +28,23 @@ abstract class Backend {
 
   Future<Map<DateTime, int>> practiceDays();
   Future<void> addPractice(DateTime day, int seconds);
+
+  // 녹음: 기존 웹의 합주방(sessions)·트랙(tracks)·recordings 저장소를 같이 쓴다.
+  Future<RecRoom> createRoom(RecRoom draft);
+
+  /// 코드로 방에 들어간다. 이미 들어가 있으면 그대로 돌려준다.
+  Future<RecRoom> joinRoom(String code);
+
+  /// 내가 들어가 있고 녹음이 있는 방 (최근 순)
+  Future<List<RecRoom>> rooms();
+  Future<void> deleteRoom(RecRoom room);
+  Future<List<Track>> tracks(String roomId);
+  Future<void> uploadTrack(Track track, Uint8List wav);
+  Future<Uint8List> downloadTrack(Track track);
+
+  /// 볼륨·음소거·싱크를 방 전체에 저장한다.
+  Future<void> saveMix(Track track);
+  Future<void> deleteTrack(Track track);
 
   /// 서버 시각 (ms)
   Future<double> serverNow();

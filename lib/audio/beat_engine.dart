@@ -61,7 +61,10 @@ class BeatEngine extends ChangeNotifier {
   static final _sources = <String, AudioSource>{};
   static Future<bool>? _loading;
 
-  final _watch = Stopwatch()..start();
+  static final _watch = Stopwatch()..start();
+
+  /// 앱이 함께 쓰는 시계(초). 녹음과 박자를 같은 시간축에 놓는 데 쓴다.
+  static double get seconds => _watch.elapsedMicroseconds / 1e6;
 
   // 오디오 시계 - 스톱워치. 오디오 시계는 버퍼 단위로 계단처럼 올라가므로
   // 최근 구간의 최댓값(막 올라간 순간)을 쓴다.
@@ -96,8 +99,17 @@ class BeatEngine extends ChangeNotifier {
   int get perBar => _perBar;
 
   double get _interval => 60 / _bpm;
-  double get _seconds => _watch.elapsedMicroseconds / 1e6;
-  double get _now => _seconds + (_audio ? _offset : 0);
+  double get _now => seconds + (_audio ? _offset : 0);
+
+  /// 지금 오디오 시각(초). 트랙을 예약할 때 쓴다.
+  double get clock => _now;
+
+  /// [seconds] 에 더하면 오디오 시각이 되는 값
+  double get clockOffset => _now - seconds;
+
+  /// 카운트 첫 박 / 곡이 시작하는 오디오 시각
+  double get firstBeatAt => _t0;
+  double get songAt => _t0 + _countIn * _interval + _songOffset;
 
   BeatPosition get position => BeatPosition.at((_now - _t0) / _interval,
       countIn: _countIn, perBar: _perBar);
@@ -185,7 +197,7 @@ class BeatEngine extends ChangeNotifier {
 
   void _armSong() {
     _songTimer?.cancel();
-    final at = _t0 + _countIn * _interval + _songOffset;
+    final at = songAt;
     final wait = at - _now;
     void fire() {
       _songFired = true;
@@ -227,7 +239,7 @@ class BeatEngine extends ChangeNotifier {
 
   void _sampleClock() {
     if (!_audio) return;
-    final s = _seconds;
+    final s = seconds;
     final double value;
     try {
       value = _soloud.getEngineTime().inMicroseconds / 1e6 - s;
@@ -245,21 +257,18 @@ class BeatEngine extends ChangeNotifier {
 
   /// 오디오 장치를 깨우고 시계가 실제로 움직일 때까지 잠깐 기다린다.
   Future<void> _wake() async {
-    _audio = await (_loading ??= _load());
-    if (!_audio) {
-      _loading = null; // 다음에 다시 시도
-      return;
-    }
+    _audio = await prepare();
+    if (!_audio) return;
     try {
       _keepAlive ??= _soloud.play(_sources['silence']!, looping: true);
       final before = _soloud.getEngineTime();
-      final limit = _seconds + 0.5;
-      while (_soloud.getEngineTime() == before && _seconds < limit) {
+      final limit = seconds + 0.5;
+      while (_soloud.getEngineTime() == before && seconds < limit) {
         await Future<void>.delayed(const Duration(milliseconds: 2));
       }
-      _offset = _soloud.getEngineTime().inMicroseconds / 1e6 - _seconds;
+      _offset = _soloud.getEngineTime().inMicroseconds / 1e6 - seconds;
       _windowMax = _offset;
-      _windowStart = _seconds;
+      _windowStart = seconds;
       // 버퍼 몇 개가 지나는 동안 시계를 더 정확히 맞춘다.
       for (var i = 0; i < 15; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 2));
@@ -271,10 +280,19 @@ class BeatEngine extends ChangeNotifier {
     }
   }
 
+  /// 소리를 낼 수 있게 준비한다 (박자 없이 트랙만 준비할 때).
+  static Future<bool> prepare() async {
+    final ok = await (_loading ??= _load());
+    if (!ok) _loading = null; // 다음에 다시 시도
+    return ok;
+  }
+
   static Future<bool> _load() async {
     try {
       if (!_soloud.isInitialized) {
         await _soloud.init(bufferSize: 512, channels: Channels.stereo);
+        // 클릭과 녹음 트랙 여러 개가 함께 울려도 끊기지 않게 한다.
+        _soloud.setMaxActiveVoiceCount(48);
       }
       for (final s in ClickSound.values) {
         for (final accent in [true, false]) {

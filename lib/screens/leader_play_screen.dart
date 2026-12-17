@@ -6,6 +6,7 @@ import '../main.dart';
 import '../state/app_state.dart';
 import '../theme/hapju_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/record_row.dart';
 import '../widgets/session_stage.dart';
 
 /// C4 합주 중 (리더). 박자가 화면 대부분을 채우고, 조작은 아래로 모았다.
@@ -26,6 +27,11 @@ class _LeaderPlayScreenState extends State<LeaderPlayScreen> {
         ?.position()
         .timeout(const Duration(milliseconds: 200), onTimeout: () => null);
     s.pauseAll(atSec: pos);
+  }
+
+  Future<void> _play(AppState s) async {
+    final problem = await s.playAll();
+    if (problem != null && mounted) showNotice(context, problem);
   }
 
   @override
@@ -108,6 +114,7 @@ class _LeaderPlayScreenState extends State<LeaderPlayScreen> {
                         ),
                       ),
                     ),
+                    RecordRow(session: session, leader: true),
                     const SizedBox(height: 8),
                     TempoControl(
                       bpm: st.bpm,
@@ -122,7 +129,7 @@ class _LeaderPlayScreenState extends State<LeaderPlayScreen> {
                             label: playing ? '재생 중' : '모두 재생',
                             icon: Icons.play_arrow_rounded,
                             color: accent,
-                            onPressed: playing ? null : s.playAll,
+                            onPressed: playing ? null : () => _play(s),
                           ),
                         ),
                         const SizedBox(width: 10),

@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/hapju_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/record_row.dart';
 import '../widgets/session_stage.dart';
 import 'leader_play_screen.dart';
 
@@ -190,6 +191,7 @@ class _MemberPlayScreenState extends State<MemberPlayScreen> {
                     ],
                     const SizedBox(height: 8),
                     const Divider(),
+                    RecordRow(session: session, leader: false),
                     Row(
                       children: [
                         SizedBox(
