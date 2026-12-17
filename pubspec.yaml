@@ -1,0 +1,28 @@
+name: hapju
+description: Hapju — 밴드 합주와 개인 연습을 위한 박자 앱
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.22.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_soloud: ^5.6.0
+  google_fonts: ^6.2.1
+  http: ^1.7.0
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+  supabase_flutter: ^2.18.5
+  wakelock_plus: ^1.8.2
+  youtube_player_iframe: 6.0.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

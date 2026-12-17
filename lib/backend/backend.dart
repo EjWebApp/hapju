@@ -1,0 +1,48 @@
+import '../models/models.dart';
+
+/// DB 에 밴드 테이블이 아직 없음 (supabase/migrations 를 적용하기 전)
+class BackendNotReady implements Exception {}
+
+/// 사용자에게 그대로 보여 줄 수 있는 오류
+class BackendError implements Exception {
+  const BackendError(this.message);
+  final String message;
+}
+
+/// 서버 기능. 테스트에서는 메모리 안의 가짜로 바꿔 끼운다.
+abstract class Backend {
+  String get userId;
+
+  Future<List<Band>> bands();
+  Future<String> createBand(String name, String part);
+  Future<String> joinBand(String code, String part);
+
+  /// 내가 만든 밴드면 밴드를 지우고, 아니면 나만 나간다.
+  Future<void> leaveBand(Band band);
+
+  /// 기존 웹에서 저장한 '내 노래'
+  Future<List<Song>> librarySongs();
+
+  Future<Map<DateTime, int>> practiceDays();
+  Future<void> addPractice(DateTime day, int seconds);
+
+  /// 서버 시각 (ms)
+  Future<double> serverNow();
+
+  BandLink openLink(
+    String bandId, {
+    required void Function(Map<String, List<Map<String, dynamic>>> people)
+        onPresence,
+    required void Function(String event, Map<String, dynamic> payload)
+        onMessage,
+    required void Function(bool connected) onStatus,
+  });
+}
+
+/// 밴드 실시간 채널: 접속 상태와 메시지
+abstract class BandLink {
+  /// 내 접속 상태를 알린다. 같은 사람이 다시 부르면 바뀐 값으로 덮어쓴다.
+  void track(Map<String, dynamic> payload);
+  void send(String event, Map<String, dynamic> payload);
+  void close();
+}
