@@ -9,18 +9,21 @@ class ClickSounds {
 
   static const rate = 44100;
 
-  /// 첫 박은 나머지 박과 같은 소리이고 크기만 두 배 남짓(약 7dB) 크다.
+  /// 첫 박은 나머지 박과 같은 소리이고 크기만 3.5배(약 11dB) 크다.
   static const accentPeak = 0.98;
-  static const normalPeak = 0.45;
+  static const normalPeak = 0.28;
+
+  /// 소리를 얼마나 꽉 채울지. 클수록 최대 크기는 같아도 더 크게 들린다.
+  static const _drive = 3.0;
 
   static Uint8List wav(ClickSound sound, {required bool accent}) {
     switch (sound) {
       case ClickSound.woodblock:
-        return _render(0.09, _wood(1000), accent);
+        return _render(0.12, _wood(1000), accent);
       case ClickSound.beep:
-        return _render(0.07, _beep(1047), accent);
+        return _render(0.1, _beep(1047), accent);
       case ClickSound.hihat:
-        return _render(0.08, _hat(60), accent);
+        return _render(0.1, _hat(40), accent);
     }
   }
 
@@ -29,12 +32,12 @@ class ClickSounds {
 
   static double Function(double) _wood(double f) => (t) =>
       (sin(2 * pi * f * t) + 0.5 * sin(2 * pi * f * 2.42 * t) * exp(-60 * t)) *
-      exp(-55 * t);
+      exp(-35 * t);
 
   static double Function(double) _beep(double f) => (t) {
         // 배음 세 개만 더한 부드러운 사각파
         final w = 2 * pi * f * t;
-        return (sin(w) + sin(3 * w) / 3 + sin(5 * w) / 5) * exp(-45 * t);
+        return (sin(w) + sin(3 * w) / 3 + sin(5 * w) / 5) * exp(-30 * t);
       };
 
   static double Function(double) _hat(double decay) {
@@ -60,11 +63,19 @@ class ClickSounds {
       samples[i] = wave(t) * attack * release;
       peak = max(peak, samples[i].abs());
     }
-    final gain = (accent ? accentPeak : normalPeak) / peak;
+    // 큰 부분은 눌러 작은 부분과 가깝게 만들어 전체가 크게 들리게 한다.
+    // 첫 박과 나머지 박은 같은 모양을 쓰고 크기만 다르다.
+    final level = accent ? accentPeak : normalPeak;
+    final norm = _tanh(_drive);
     for (var i = 0; i < n; i++) {
-      samples[i] *= gain;
+      samples[i] = _tanh(_drive * samples[i] / peak) / norm * level;
     }
     return _encode(samples);
+  }
+
+  static double _tanh(double x) {
+    final e = exp(2 * x);
+    return (e - 1) / (e + 1);
   }
 
   static Uint8List _encode(Float64List samples) {

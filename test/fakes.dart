@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:hapju/audio/mic_recorder.dart';
 import 'package:hapju/backend/backend.dart';
 import 'package:hapju/models/models.dart';
 import 'package:hapju/models/recording.dart';
@@ -157,3 +158,20 @@ class FakeBackend implements Backend {
 
 Future<void> settle([int ms = 5]) =>
     Future<void>.delayed(Duration(milliseconds: ms));
+
+/// 정해 둔 소리를 돌려주는 마이크
+class FakeMic implements Mic {
+  bool allowed = true;
+  bool running = false;
+  MicTake? take;
+
+  @override
+  Future<bool> allow() async => allowed;
+  @override
+  Future<void> start() async => running = true;
+  @override
+  Future<MicTake?> stop() async {
+    running = false;
+    return take;
+  }
+}

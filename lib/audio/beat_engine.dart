@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -111,8 +112,36 @@ class BeatEngine extends ChangeNotifier {
   double get firstBeatAt => _t0;
   double get songAt => _t0 + _countIn * _interval + _songOffset;
 
-  BeatPosition get position => BeatPosition.at((_now - _t0) / _interval,
-      countIn: _countIn, perBar: _perBar);
+  /// 화면에 보여 줄 박. 소리는 장치를 거쳐 늦게 들리므로 그만큼 늦춰 보여 준다.
+  BeatPosition get position =>
+      BeatPosition.at((_now - heardDelay - _t0) / _interval,
+          countIn: _countIn, perBar: _perBar);
+
+  /// 소리를 예약한 시각보다 실제로 귀에 들리는 시각이 늦은 만큼(초)
+  double get heardDelay =>
+      audible && _audio ? max(0, _outputLatency + screenAdjustMs / 1000) : 0;
+
+  /// 사용자가 더 맞추는 값(ms). 화면이 소리보다 빠르면 올린다.
+  static int screenAdjustMs = 0;
+
+  static const _channel = MethodChannel('hapju/audio');
+  static double _outputLatency = 0.02;
+  static bool _measuring = false;
+
+  /// 이어폰을 바꿨을 수 있으므로 시작할 때마다 다시 잰다.
+  /// 1초쯤 걸리므로 기다리지 않고, 그동안은 앞서 잰 값을 쓴다.
+  static Future<void> _readLatency() async {
+    if (_measuring) return;
+    _measuring = true;
+    try {
+      final ms = await _channel.invokeMethod<int>('outputLatencyMs');
+      if (ms != null) _outputLatency = ms / 1000;
+    } catch (_) {
+      // 안드로이드가 아니거나 알 수 없으면 앞의 값을 쓴다.
+    } finally {
+      _measuring = false;
+    }
+  }
 
   /// 카운트를 센 뒤 [onSong] 을 부른다.
   ///
@@ -132,6 +161,7 @@ class BeatEngine extends ChangeNotifier {
     _clear();
     if (audible) {
       await _wake();
+      unawaited(_readLatency());
       if (run != _run) return;
       unawaited(WakelockPlus.enable().catchError((_) {}));
     }
@@ -289,8 +319,17 @@ class BeatEngine extends ChangeNotifier {
 
   static Future<bool> _load() async {
     try {
-      if (!_soloud.isInitialized) {
-        await _soloud.init(bufferSize: 512, channels: Channels.stereo);
+      // 마이크가 켜지거나 블루투스 경로가 바뀌는 순간에는 오디오 장치가
+      // 열리지 않을 수 있어 잠깐 쉬었다가 다시 시도한다.
+      for (var i = 0; !_soloud.isInitialized; i++) {
+        try {
+          await _soloud.init(bufferSize: 512, channels: Channels.stereo);
+        } catch (e) {
+          if (i >= 3) rethrow;
+          debugPrint('오디오 장치를 다시 엽니다: $e');
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          continue;
+        }
         // 클릭과 녹음 트랙 여러 개가 함께 울려도 끊기지 않게 한다.
         _soloud.setMaxActiveVoiceCount(48);
       }

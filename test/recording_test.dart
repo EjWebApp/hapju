@@ -13,23 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
 
-/// 정해 둔 소리를 돌려주는 마이크
-class FakeMic implements Mic {
-  bool allowed = true;
-  bool running = false;
-  MicTake? take;
-
-  @override
-  Future<bool> allow() async => allowed;
-  @override
-  Future<void> start() async => running = true;
-  @override
-  Future<MicTake?> stop() async {
-    running = false;
-    return take;
-  }
-}
-
 Uint8List wavOf(List<int> samples, {int rate = 1000}) =>
     encodeWav(Pcm(Int16List.fromList(samples), rate));
 
@@ -46,6 +29,14 @@ void main() {
       expect(p.samples, [0, 1, -1, 32767, -32768]);
       expect(p.rate, 48000);
       expect(() => decodeWav(Uint8List(100)), throwsFormatException);
+    });
+
+    test('작게 녹음된 소리는 키우되 8배까지만, 큰 소리는 그대로', () {
+      Pcm of(List<int> v) => Pcm(Int16List.fromList(v), 1000);
+      expect(louder(of([0, 16383, -5000])).samples, [0, 29490, -9000]);
+      expect(louder(of([0, 100, -10])).samples, [0, 800, -80]);
+      expect(louder(of([0, 30000])).samples, [0, 30000]);
+      expect(louder(of([0, 0])).samples, [0, 0]);
     });
 
     test('트랙을 곡 시간에 맞춰 더하고, 넘치면 줄인다', () {
@@ -214,16 +205,25 @@ void main() {
       member.dispose();
     });
 
-    test('리더가 켜면 방이 생기고, 멤버도 들어간다', () async {
-      expect(await leader.setRecording(true), isNull);
-      await settle();
+    test('녹음은 처음부터 켜져 있고, 멤버도 방에 들어간다', () async {
+      expect(leader.hosting!.recording, isTrue);
+      expect(leader.rec.armed, isTrue);
       expect(member.joined!.recording, isTrue);
       expect(member.joined!.room!.id, leader.hosting!.room!.id);
       expect(hub.entered, contains('M'));
-      // 멤버의 마이크는 본인이 켜야 한다.
-      expect(member.rec.armed, isFalse);
-      await member.setMyRecording(true);
       expect(member.rec.armed, isTrue);
+      // 멤버는 자기 녹음만 끌 수 있다.
+      await member.setMyRecording(false);
+      expect(member.rec.armed, isFalse);
+    });
+
+    test('리더가 끄고 다시 켤 수 있다', () async {
+      await leader.setRecording(false);
+      await settle();
+      expect(member.joined!.recording, isFalse);
+      expect(await leader.setRecording(true), isNull);
+      await settle();
+      expect(member.joined!.recording, isTrue);
     });
 
     test('재생마다 테이크 번호가 오르고, 녹음 중에는 템포가 고정된다', () async {
@@ -254,10 +254,11 @@ void main() {
     });
 
     test('마이크를 허용하지 않으면 켜지지 않는다', () async {
+      await leader.setRecording(false);
       leaderMic.allowed = false;
       expect(await leader.setRecording(true), isNotNull);
       expect(leader.hosting!.recording, isFalse);
-      expect(leader.hosting!.room, isNull);
+      expect(leader.rec.armed, isFalse);
     });
 
     test('합주가 끝나면 녹음 스위치도 꺼진다', () async {

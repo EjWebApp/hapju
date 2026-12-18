@@ -6,6 +6,7 @@ import 'package:hapju/audio/click_sounds.dart';
 import 'package:hapju/auth/auth_service.dart';
 import 'package:hapju/models/models.dart';
 import 'package:hapju/state/app_state.dart';
+import 'package:hapju/state/recording_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
@@ -27,8 +28,8 @@ void main() {
             BandMember(id: 'X', name: '결석', part: '드럼'),
           ]),
         ];
-      leader = AppState();
-      member = AppState();
+      leader = AppState(rec: RecordingStore(mic: FakeMic()));
+      member = AppState(rec: RecordingStore(mic: FakeMic()));
       await leader.attach(FakeBackend(hub, 'L'), '리더');
       // 멤버 기기는 시계가 3초 틀어져 있다고 치자.
       await member.attach(FakeBackend(hub, 'M', skewMs: 3000), '멤버');
@@ -79,7 +80,7 @@ void main() {
     test('재생: 같은 명령을 받고, 시계가 달라도 남은 시간이 같다', () async {
       await join();
       leader.startSession();
-      leader.playAll();
+      await leader.playAll();
       final a = leader.hosting!.cue!, b = member.joined!.cue!;
       expect(b.id, a.id);
       expect(member.joined!.live, isTrue);
@@ -94,8 +95,10 @@ void main() {
 
     test('설정이 멤버에게 전해지고, 메트로놈 템포 변경은 다시 맞춰 시작한다', () async {
       await join();
+      // 녹음 중에는 템포가 고정되므로 끄고 본다.
+      await leader.setRecording(false);
       leader.startSession();
-      leader.playAll();
+      await leader.playAll();
       final first = member.joined!.cue!.id;
       leader.setBpm(132);
       await settle(450);
@@ -107,7 +110,7 @@ void main() {
     test('멤버 요청: 일시정지는 허락한 경우만, 템포는 승인해야', () async {
       await join();
       leader.startSession();
-      leader.playAll();
+      await leader.playAll();
       leader.settings.allowMemberPause = false;
       member.askPause(3);
       expect(leader.hosting!.cue, isNotNull);
@@ -182,7 +185,7 @@ void main() {
     expect(at(6, 8).index, 2);
   });
 
-  test('첫 박은 나머지 박과 같은 소리이고 크기만 두 배 이상이다', () {
+  test('첫 박은 나머지 박과 같은 소리이고 크기만 세 배 이상이다', () {
     for (final s in ClickSound.values) {
       List<int> samples(bool accent) {
         final wav = ClickSounds.wav(s, accent: accent);
@@ -193,12 +196,12 @@ void main() {
       final first = samples(true), other = samples(false);
       expect(first.length, other.length);
       const ratio = ClickSounds.accentPeak / ClickSounds.normalPeak;
-      expect(ratio, greaterThan(2));
+      expect(ratio, greaterThan(3));
       for (var i = 0; i < first.length; i++) {
-        expect(first[i], closeTo(other[i] * ratio, 2));
+        expect(first[i], closeTo(other[i] * ratio, ratio));
       }
       expect(other.map((v) => v.abs()).reduce((a, b) => a > b ? a : b),
-          greaterThan(14000));
+          greaterThan(9000));
     }
   });
 

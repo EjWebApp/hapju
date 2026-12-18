@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../audio/beat_engine.dart';
 import '../backend/backend.dart';
 import '../models/models.dart';
 import '../models/recording.dart';
@@ -377,6 +378,7 @@ class AppState extends ChangeNotifier {
 
   void sendInvites() {
     invite = null;
+    final fresh = _hosting == null;
     _hosting ??= HostSession(
       sid: '$myId-${_clock().millisecondsSinceEpoch}',
       leaderId: myId,
@@ -386,6 +388,13 @@ class AppState extends ChangeNotifier {
     );
     _publish();
     _invite(invitees.map((m) => m.id));
+    // 녹음은 켜진 채로 시작한다. 끄는 건 리더가 고른다.
+    if (fresh) unawaited(_recordByDefault());
+  }
+
+  Future<void> _recordByDefault() async {
+    final problem = await setRecording(true);
+    if (problem != null) debugPrint('녹음을 켜지 못했습니다: $problem');
   }
 
   void reinvite() => _invite(members
@@ -694,6 +703,8 @@ class AppState extends ChangeNotifier {
     closedReason = null;
     unawaited(_syncClock());
     unawaited(_enterRoom(s.room));
+    // 내 녹음도 켜 둔다. 리더가 녹음을 켜 둔 동안에만 실제로 녹음한다.
+    unawaited(setMyRecording(true));
     _link?.send('reply', {'sid': s.sid, 'uid': myId, 'accept': true});
     _track();
     _changed();
@@ -831,6 +842,7 @@ class AppState extends ChangeNotifier {
       final p = _prefs ??= await SharedPreferences.getInstance();
       rec.setLatency(
           p.getInt('hapju.recLatency') ?? RecordingStore.defaultLatencyMs);
+      BeatEngine.screenAdjustMs = p.getInt('hapju.screenAdjust') ?? 0;
       final raw = p.getString(_key('solo'));
       if (raw == null) return;
       final j = jsonDecode(raw) as Map<String, dynamic>;
@@ -845,6 +857,14 @@ class AppState extends ChangeNotifier {
   void setRecLatency(int ms) {
     rec.setLatency(ms);
     unawaited(_prefs?.setInt('hapju.recLatency', rec.latencyMs));
+  }
+
+  /// 화면 박자를 소리보다 더 늦출 값(ms). 블루투스 이어폰처럼 소리가 늦을 때.
+  int get screenAdjustMs => BeatEngine.screenAdjustMs;
+  void setScreenAdjust(int ms) {
+    BeatEngine.screenAdjustMs = ms.clamp(-300, 600);
+    unawaited(_prefs?.setInt('hapju.screenAdjust', BeatEngine.screenAdjustMs));
+    _changed();
   }
 
   void _saveSolo() {

@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/song_picker.dart';
 import '../widgets/video_panel.dart';
 import 'room_screen.dart';
+import '../widgets/screen_adjust_row.dart';
 
 enum SoloSource { youtube, metronome }
 
@@ -236,8 +237,7 @@ class _SoloScreenState extends State<SoloScreen> {
                                     weight: FontWeight.w800,
                                     letterSpacing: -0.02)),
                           ),
-                          OutlinePill(
-                              label: '녹음', onPressed: _openRecording),
+                          OutlinePill(label: '녹음', onPressed: _openRecording),
                           const SizedBox(width: 8),
                           OutlinePill(
                             label: '내 노래',
@@ -352,6 +352,7 @@ class _SoloScreenState extends State<SoloScreen> {
                         ),
                         const SizedBox(height: 4),
                         const Divider(),
+                        const ScreenAdjustRow(),
                         if (_source == SoloSource.youtube)
                           SettingRow(
                             label: '구간반복 · 싱크',

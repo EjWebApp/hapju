@@ -8,6 +8,7 @@ import '../theme/hapju_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/record_row.dart';
 import '../widgets/session_stage.dart';
+import '../widgets/screen_adjust_row.dart';
 
 /// C4 합주 중 (리더). 박자가 화면 대부분을 채우고, 조작은 아래로 모았다.
 class LeaderPlayScreen extends StatefulWidget {
@@ -115,6 +116,7 @@ class _LeaderPlayScreenState extends State<LeaderPlayScreen> {
                       ),
                     ),
                     RecordRow(session: session, leader: true),
+                    const ScreenAdjustRow(),
                     const SizedBox(height: 8),
                     TempoControl(
                       bpm: st.bpm,

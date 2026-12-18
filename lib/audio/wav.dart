@@ -73,6 +73,24 @@ Pcm skipStart(Pcm p, double skipSec) {
   return from == 0 ? p : Pcm(Int16List.sublistView(p.samples, from), p.rate);
 }
 
+/// 작게 녹음된 소리를 키운다. 가장 큰 소리가 [peak] 에 닿게 하되
+/// 잡음이 너무 커지지 않게 [maxGain] 배까지만. 충분히 크면 그대로 둔다.
+Pcm louder(Pcm p, {double peak = 0.9, double maxGain = 8}) {
+  var top = 0;
+  for (final v in p.samples) {
+    final a = v.abs();
+    if (a > top) top = a;
+  }
+  if (top == 0) return p;
+  final gain = min(maxGain, peak * 32767 / top);
+  if (gain < 1.1) return p;
+  final out = Int16List(p.samples.length);
+  for (var i = 0; i < out.length; i++) {
+    out[i] = (p.samples[i] * gain).round().clamp(-32768, 32767);
+  }
+  return Pcm(out, p.rate);
+}
+
 /// 합칠 트랙 하나. [start] 는 첫 샘플이 곡의 몇 초 지점인지.
 typedef MixPart = ({Uint8List wav, double start, double gain});
 

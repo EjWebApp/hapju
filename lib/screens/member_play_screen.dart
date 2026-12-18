@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../widgets/record_row.dart';
 import '../widgets/session_stage.dart';
 import 'leader_play_screen.dart';
+import '../widgets/screen_adjust_row.dart';
 
 /// C5 합주 중 (멤버). 리더가 조종하는 박자를 따라간다.
 /// 내 기기에서 바꿀 수 있는 것은 클릭음 크기와 싱크 보정뿐이고,
@@ -192,6 +193,7 @@ class _MemberPlayScreenState extends State<MemberPlayScreen> {
                     const SizedBox(height: 8),
                     const Divider(),
                     RecordRow(session: session, leader: false),
+                    const ScreenAdjustRow(),
                     Row(
                       children: [
                         SizedBox(

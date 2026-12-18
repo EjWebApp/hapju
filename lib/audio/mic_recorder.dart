@@ -46,23 +46,41 @@ class DeviceMic implements Mic {
 
   @override
   Future<void> start() async {
+    // 마이크를 켜는 순간에는 오디오 출력 장치가 열리지 않을 수 있어서,
+    // 박자 소리를 낼 엔진을 먼저 띄워 둔다.
+    await BeatEngine.prepare();
     final r = _recorder = AudioRecorder();
     _data = BytesBuilder(copy: false);
     _samples = 0;
     _startedAt = double.infinity;
+    final device = await _builtInMic(r);
     // 악기 소리가 깎이지 않게 에코·잡음 제거와 자동 볼륨은 끈다 (기본값).
-    final stream = await r.startStream(const RecordConfig(
+    final stream = await r.startStream(RecordConfig(
+      device: device,
       encoder: AudioEncoder.pcm16bits,
       sampleRate: rate,
       numChannels: 1,
       audioInterruption: AudioInterruptionMode.none,
-      androidConfig: AndroidRecordConfig(
-        audioSource: AndroidAudioSource.voiceRecognition,
+      androidConfig: const AndroidRecordConfig(
+        // 음성 인식용 입력은 갤럭시에서 소리가 아주 작게 들어온다.
+        // 기본 녹음 앱과 같은 일반 마이크 입력을 쓴다.
+        audioSource: AndroidAudioSource.mic,
         // 켜면 블루투스 이어폰이 통화 모드로 바뀌어 듣는 소리가 나빠진다.
         manageBluetooth: false,
       ),
     ));
     _sub = stream.listen(_onData);
+  }
+
+  /// 폰 본체 마이크. 이어폰을 꽂으면 기본 마이크가 이어폰 마이크로 바뀌는데,
+  /// 이어폰 마이크는 악기 소리를 잘 담지 못한다. 없으면 null(기본 마이크).
+  static Future<InputDevice?> _builtInMic(AudioRecorder r) async {
+    try {
+      final all = await r.listInputDevices();
+      return all.where((d) => d.type == InputDeviceType.builtIn).firstOrNull;
+    } catch (e) {
+      return null;
+    }
   }
 
   void _onData(Uint8List chunk) {

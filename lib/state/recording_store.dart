@@ -174,7 +174,7 @@ class RecordingStore extends ChangeNotifier {
   void _keep(_Take t, MicTake m) {
     // 카운트 0.3초 전부터만 남긴다 (못갖춘마디를 먼저 치는 경우를 위해).
     final skip = max(0.0, t.firstBeat! - 0.3 - m.startedAt);
-    final pcm = skipStart(m.pcm, skip);
+    final pcm = louder(skipStart(m.pcm, skip));
     if (pcm.seconds < 1) {
       _changed('녹음이 너무 짧아 저장하지 않았어요');
       return;
