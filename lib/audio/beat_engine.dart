@@ -126,6 +126,9 @@ class BeatEngine extends ChangeNotifier {
 
   static const _channel = MethodChannel('hapju/audio');
   static double _outputLatency = 0.02;
+
+  /// 마지막으로 잰 소리 출력 지연(초). 블루투스 이어폰이면 0.2초를 넘기도 한다.
+  static double get outputLatency => _outputLatency;
   static bool _measuring = false;
 
   /// 이어폰을 바꿨을 수 있으므로 시작할 때마다 다시 잰다.

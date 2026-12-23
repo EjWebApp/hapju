@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../audio/beat_engine.dart';
 import '../audio/mic_recorder.dart';
 import '../audio/wav.dart';
 import '../backend/backend.dart';
@@ -29,7 +30,7 @@ class _Take {
 class RecordingStore extends ChangeNotifier {
   RecordingStore({Mic? mic}) : _mic = mic ?? DeviceMic();
 
-  static const defaultLatencyMs = 100;
+  static const defaultLatencyMs = 30;
 
   final Mic _mic;
   Backend? backend;
@@ -39,7 +40,8 @@ class RecordingStore extends ChangeNotifier {
   bool armed = false;
 
   /// 들은 박자에 맞춰 연주한 소리가 늦게 녹음되는 만큼 당기는 값(ms).
-  /// 기기와 이어폰마다 달라서 사용자가 맞춘다.
+  /// 소리 출력 지연(블루투스 등)은 앱이 재서 따로 더하므로, 이 값은 마이크 입력
+  /// 지연처럼 재지 못하는 나머지다. 기기마다 달라서 사용자가 맞춘다.
   int latencyMs = defaultLatencyMs;
 
   /// 화면에 보여 줄 진행 상황
@@ -198,7 +200,7 @@ class RecordingStore extends ChangeNotifier {
           from: t.from,
           songAt: t.songAt!,
           recAt: m.startedAt + skip,
-          latencySec: latencyMs / 1000,
+          latencySec: BeatEngine.outputLatency + latencyMs / 1000,
           measured: measured,
         ),
       ),

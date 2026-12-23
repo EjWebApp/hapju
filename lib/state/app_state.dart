@@ -841,7 +841,7 @@ class AppState extends ChangeNotifier {
     try {
       final p = _prefs ??= await SharedPreferences.getInstance();
       rec.setLatency(
-          p.getInt('hapju.recLatency') ?? RecordingStore.defaultLatencyMs);
+          p.getInt(_recLatencyKey) ?? RecordingStore.defaultLatencyMs);
       BeatEngine.screenAdjustMs = p.getInt('hapju.screenAdjust') ?? 0;
       final raw = p.getString(_key('solo'));
       if (raw == null) return;
@@ -854,9 +854,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // 녹음 보정이 출력 지연을 뺀 나머지만 뜻하게 바뀌어, 예전 값과 섞이지 않게 키를 바꿨다.
+  static const _recLatencyKey = 'hapju.recLatency2';
+
   void setRecLatency(int ms) {
     rec.setLatency(ms);
-    unawaited(_prefs?.setInt('hapju.recLatency', rec.latencyMs));
+    unawaited(_prefs?.setInt(_recLatencyKey, rec.latencyMs));
   }
 
   /// 화면 박자를 소리보다 더 늦출 값(ms). 블루투스 이어폰처럼 소리가 늦을 때.

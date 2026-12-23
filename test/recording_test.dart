@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hapju/audio/beat_engine.dart';
 import 'package:hapju/audio/mic_recorder.dart';
 import 'package:hapju/audio/wav.dart';
 import 'package:hapju/backend/backend.dart';
@@ -123,7 +124,14 @@ void main() {
       final t = hub.tracks.single;
       expect((t.take, t.name, t.instrument), (2, '멤버', '베이스'));
       expect(t.duration, closeTo(4.3, 0.002));
-      expect(t.songStart, closeTo(-2.3 - 0.1, 0.002));
+      // 잰 출력 지연과 녹음 보정(기본값)을 더한 만큼 당긴다.
+      expect(
+          t.songStart,
+          closeTo(
+              -2.3 -
+                  BeatEngine.outputLatency -
+                  RecordingStore.defaultLatencyMs / 1000,
+              0.002));
       expect(t.path, 'r/M/${t.id}.wav');
       expect(hub.entered, {'M'}); // 올리기 전에 방에 들어간다
       expect(rec.uploaded, 1);
@@ -149,7 +157,13 @@ void main() {
 
       await take(error: 0.02);
       expect(rec.message, isNot(contains('싱크')));
-      expect(hub.tracks.last.songStart, closeTo(-2.8 - 0.1, 0.002));
+      expect(
+          hub.tracks.last.songStart,
+          closeTo(
+              -2.8 -
+                  BeatEngine.outputLatency -
+                  RecordingStore.defaultLatencyMs / 1000,
+              0.002));
       await take(error: 0.5); // 느리게 온 값은 쓰지 않는다
       expect(rec.message, contains('싱크'));
     });
