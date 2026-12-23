@@ -14,7 +14,12 @@ class Hub {
   // 녹음
   final rooms = <RecRoom>[];
   final tracks = <Track>[];
-  final entered = <String>{};
+
+  /// 방 id → 그 방에 들어간 사람
+  final entered = <String, Set<String>>{};
+
+  /// 밴드 합주방: 방 id → (밴드 id, 설정 JSON)
+  final bandRooms = <String, ({String bandId, Map<String, dynamic> settings})>{};
   bool uploadFails = false;
 
   void presence() {
@@ -61,12 +66,11 @@ class HubLink implements BandLink {
 }
 
 class FakeBackend implements Backend {
-  FakeBackend(this.hub, this.userId, {this.ready = true, this.skewMs = 0});
+  FakeBackend(this.hub, this.userId, {this.ready = true});
   final Hub hub;
   @override
   final String userId;
   final bool ready;
-  final double skewMs;
   final practiced = <int>[];
 
   @override
@@ -108,17 +112,78 @@ class FakeBackend implements Backend {
   }
 
   @override
-  Future<RecRoom> joinRoom(String code) async {
-    hub.entered.add(userId);
-    return hub.rooms.firstWhere((r) => r.code == code,
-        orElse: () => RecRoom(
-            id: 'r', code: code, hostId: '', title: '', bpm: 100, beats: 4));
+  Future<List<RecRoom>> rooms() async =>
+      hub.rooms.where((r) => !hub.bandRooms.containsKey(r.id)).toList();
+  @override
+  Future<void> deleteRoom(RecRoom room) async {
+    if (room.hostId != userId) throw const BackendError('리더만 할 수 있어요');
+    hub.rooms.removeWhere((r) => r.id == room.id);
+    hub.bandRooms.remove(room.id);
+    hub.tracks.removeWhere((t) => t.roomId == room.id);
+  }
+
+  Band _band(String id) => hub.bands.firstWhere((b) => b.id == id);
+  bool _isMember(String bandId) =>
+      _band(bandId).members.any((m) => m.id == userId);
+
+  @override
+  Future<List<BandRoom>> bandRooms(String bandId) async {
+    if (!ready) throw BackendNotReady();
+    if (!_isMember(bandId)) throw const BackendError('밴드 멤버만 들어갈 수 있어요');
+    return [
+      for (final r in hub.rooms.reversed)
+        if (hub.bandRooms[r.id] case final br? when br.bandId == bandId)
+          BandRoom(
+            room: RecRoom(
+                id: r.id,
+                code: r.code,
+                hostId: r.hostId,
+                title: r.title,
+                videoId: r.videoId,
+                bpm: r.bpm,
+                beats: r.beats,
+                startSec: r.startSec,
+                trackCount: hub.tracks.where((t) => t.roomId == r.id).length),
+            bandId: bandId,
+            settings: RoomSettings.fromJson(
+                jsonDecode(jsonEncode(br.settings)) as Map<String, dynamic>),
+          ),
+    ];
   }
 
   @override
-  Future<List<RecRoom>> rooms() async => hub.rooms;
+  Future<BandRoom> createBandRoom(String bandId, RoomSettings settings) async {
+    if (_band(bandId).ownerId != userId) {
+      throw const BackendError('리더만 할 수 있어요');
+    }
+    final room = await createRoom(RecRoom.draft(
+        title: settings.title,
+        videoId: settings.song?.videoId,
+        bpm: settings.bpm,
+        beats: settings.timeSignature.beats,
+        startSec: settings.firstBeatSec));
+    hub.bandRooms[room.id] = (bandId: bandId, settings: settings.toJson());
+    hub.entered[room.id] = {userId};
+    return BandRoom(room: room, bandId: bandId, settings: settings.copy());
+  }
+
   @override
-  Future<void> deleteRoom(RecRoom room) async => hub.rooms.remove(room);
+  Future<void> updateBandRoom(BandRoom room, RoomSettings settings) async {
+    final br = hub.bandRooms[room.id];
+    if (br == null) throw const BackendError('방을 찾지 못했어요');
+    if (_band(br.bandId).ownerId != userId) {
+      throw const BackendError('리더만 할 수 있어요');
+    }
+    hub.bandRooms[room.id] = (bandId: br.bandId, settings: settings.toJson());
+  }
+
+  @override
+  Future<void> enterBandRoom(BandRoom room) async {
+    final br = hub.bandRooms[room.id];
+    if (br == null) throw const BackendError('방을 찾지 못했어요');
+    if (!_isMember(br.bandId)) throw const BackendError('밴드 멤버만 들어갈 수 있어요');
+    (hub.entered[room.id] ??= {}).add(userId);
+  }
   @override
   Future<List<Track>> tracks(String roomId) async =>
       hub.tracks.where((t) => t.roomId == roomId).toList();
@@ -132,12 +197,12 @@ class FakeBackend implements Backend {
   Future<Uint8List> downloadTrack(Track track) async => Uint8List(0);
   @override
   Future<void> saveMix(Track track) async {}
+  final reverbSaved = <String, bool>{};
+  @override
+  Future<void> saveReverb(Track track) async =>
+      reverbSaved[track.id] = track.reverb;
   @override
   Future<void> deleteTrack(Track track) async => hub.tracks.remove(track);
-
-  @override
-  Future<double> serverNow() async =>
-      DateTime.now().millisecondsSinceEpoch + skewMs;
 
   @override
   BandLink openLink(

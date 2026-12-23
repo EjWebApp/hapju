@@ -11,6 +11,7 @@ import '../widgets/beat_field.dart';
 import '../widgets/common.dart';
 import '../widgets/song_picker.dart';
 import '../widgets/video_panel.dart';
+import 'recordings_screen.dart';
 import 'room_screen.dart';
 import '../widgets/screen_adjust_row.dart';
 
@@ -53,17 +54,6 @@ class _SoloScreenState extends State<SoloScreen> {
     if (song == null) return;
     _link.text = song.url;
     _applySong(song);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // 초대장이 뜨면 연습을 멈춘다.
-    if (AppScope.of(context).invite != null && _playing) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_stop());
-      });
-    }
   }
 
   @override
@@ -372,6 +362,20 @@ class _SoloScreenState extends State<SoloScreen> {
                               ],
                             ),
                           ),
+                        SettingRow(
+                          label: '내 녹음',
+                          height: 52,
+                          onTap: () async {
+                            await _stop();
+                            if (!context.mounted) return;
+                            await Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                    builder: (_) => const RecordingsScreen()));
+                          },
+                          trailing: const Icon(Icons.chevron_right,
+                              color: HapjuColors.textMuted, size: 20),
+                        ),
                         const SizedBox(height: 12),
                         Row(
                           children: [

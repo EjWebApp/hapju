@@ -58,8 +58,17 @@ class RecordingStore extends ChangeNotifier {
   bool get uploading => _uploading;
   bool get canRetry => _pending.isNotEmpty && !_uploading;
 
-  /// 올리기를 마칠 때마다 커진다 (트랙 목록을 다시 받을 때 쓴다)
+  /// 올리기를 마치거나 지울 때마다 커진다 (트랙 목록을 다시 받을 때 쓴다)
   int uploaded = 0;
+
+  /// 방금 올린 내 녹음. 다음 녹음을 시작하면 비운다.
+  Track? get lastUploaded => _lastUploaded;
+  Track? _lastUploaded;
+  bool _deleting = false;
+
+  /// 방금 올린 내 녹음을 지울 수 있는지
+  bool get canDeleteLast =>
+      _lastUploaded != null && !recording && !_uploading && !_deleting;
 
   Future<void> _last = Future.value();
 
@@ -76,6 +85,7 @@ class RecordingStore extends ChangeNotifier {
     backend = null;
     armed = false;
     message = '';
+    _lastUploaded = null;
     _pending.clear();
     _changed();
   }
@@ -110,6 +120,7 @@ class RecordingStore extends ChangeNotifier {
     final b = backend;
     if (b == null) return false;
     if (recording) unawaited(finish());
+    _lastUploaded = null;
     final t = _take = _Take(room, take, from, name, part, b);
     final before = _last;
     t.started = () async {
@@ -217,11 +228,10 @@ class RecordingStore extends ChangeNotifier {
         final p = _pending.first;
         final mb = (p.wav.length / 1048576).toStringAsFixed(1);
         _changed('녹음 올리는 중 ($mb MB)');
-        // 방에 들어가 있어야 올릴 수 있다. 이미 들어가 있으면 아무 일도 없다.
-        if (p.room.hostId != b.userId) await b.joinRoom(p.room.code);
         await b.uploadTrack(p.track, p.wav);
         if (backend != b) return;
         _pending.remove(p);
+        _lastUploaded = p.track;
         uploaded++;
         _changed('테이크 ${p.track.take} 녹음을 올렸어요'
             '${_unsure ? '. 영상이 끊겨 싱크가 어긋날 수 있어요' : ''}');
@@ -232,6 +242,28 @@ class RecordingStore extends ChangeNotifier {
       if (backend == b) _changed('서버에 녹음 기능이 아직 설정되지 않았어요');
     } finally {
       _uploading = false;
+      _changed();
+    }
+  }
+
+  /// 방금 올린 내 녹음을 서버에서 지운다.
+  Future<void> deleteLast() async {
+    final b = backend, t = _lastUploaded;
+    if (b == null || t == null || !canDeleteLast) return;
+    _deleting = true;
+    _changed('테이크 ${t.take} 녹음을 지우는 중');
+    try {
+      await b.deleteTrack(t);
+      if (backend != b) return;
+      if (identical(_lastUploaded, t)) _lastUploaded = null;
+      uploaded++;
+      _changed('테이크 ${t.take} 녹음을 지웠어요');
+    } on BackendError catch (e) {
+      if (backend == b) _changed('녹음을 지우지 못했어요. ${e.message}');
+    } on BackendNotReady {
+      if (backend == b) _changed('서버에 녹음 기능이 아직 설정되지 않았어요');
+    } finally {
+      _deleting = false;
       _changed();
     }
   }

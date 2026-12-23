@@ -7,7 +7,7 @@ import '../theme/hapju_theme.dart';
 import '../widgets/common.dart';
 import 'room_screen.dart';
 
-/// 녹음 목록. 앱과 웹에서 녹음한 방이 함께 나온다.
+/// 내 녹음: 밴드 합주방이 아닌 녹음 (개인 연습에서 녹음한 것, 웹에서 만든 방)
 class RecordingsScreen extends StatefulWidget {
   const RecordingsScreen({super.key});
 
@@ -52,7 +52,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     if (_error != null) return _error;
     final rooms = _rooms;
     if (rooms == null) return '불러오는 중…';
-    return rooms.isEmpty ? '아직 녹음이 없어요.\n개인 연습이나 합주에서 녹음해 보세요.' : null;
+    return rooms.isEmpty ? '아직 녹음이 없어요.\n개인 연습의 [녹음]으로 녹음해 보세요.' : null;
   }
 
   @override
@@ -65,7 +65,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(8, 8, 20, 0),
-              child: BackHeader(title: '녹음'),
+              child: BackHeader(title: '내 녹음'),
             ),
             Expanded(
               child: RefreshIndicator(

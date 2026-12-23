@@ -32,10 +32,7 @@ abstract class Backend {
   // 녹음: 기존 웹의 합주방(sessions)·트랙(tracks)·recordings 저장소를 같이 쓴다.
   Future<RecRoom> createRoom(RecRoom draft);
 
-  /// 코드로 방에 들어간다. 이미 들어가 있으면 그대로 돌려준다.
-  Future<RecRoom> joinRoom(String code);
-
-  /// 내가 들어가 있고 녹음이 있는 방 (최근 순)
+  /// 내가 들어가 있고 녹음이 있는 방 중 밴드 합주방이 아닌 것 (개인 녹음, 최근 순)
   Future<List<RecRoom>> rooms();
   Future<void> deleteRoom(RecRoom room);
   Future<List<Track>> tracks(String roomId);
@@ -44,10 +41,18 @@ abstract class Backend {
 
   /// 볼륨·음소거·싱크를 방 전체에 저장한다.
   Future<void> saveMix(Track track);
+
+  /// 리버브를 켰는지 방 전체에 저장한다.
+  Future<void> saveReverb(Track track);
   Future<void> deleteTrack(Track track);
 
-  /// 서버 시각 (ms)
-  Future<double> serverNow();
+  // 밴드 합주방: 리더만 만들고 고친다. 지우기는 [deleteRoom].
+  Future<List<BandRoom>> bandRooms(String bandId);
+  Future<BandRoom> createBandRoom(String bandId, RoomSettings settings);
+  Future<void> updateBandRoom(BandRoom room, RoomSettings settings);
+
+  /// 방 멤버가 된다. 그래야 트랙을 읽고 올릴 수 있다.
+  Future<void> enterBandRoom(BandRoom room);
 
   BandLink openLink(
     String bandId, {

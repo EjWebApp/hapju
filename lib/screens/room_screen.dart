@@ -9,6 +9,7 @@ import '../audio/beat_engine.dart';
 import '../audio/track_player.dart';
 import '../audio/wav.dart';
 import '../backend/backend.dart';
+import '../models/models.dart';
 import '../models/recording.dart';
 import '../state/app_state.dart';
 import '../state/recording_store.dart';
@@ -17,16 +18,37 @@ import '../widgets/beat_field.dart';
 import '../widgets/common.dart';
 import '../widgets/track_tile.dart';
 import '../widgets/video_panel.dart';
+import 'room_settings_screen.dart';
 
+/// 개인 녹음 방 (밴드 밖)
 Future<void> openRoom(BuildContext context, RecRoom room) => Navigator.push(
     context, MaterialPageRoute<void>(builder: (_) => RoomScreen(room: room)));
 
-enum _Mode { idle, preparing, listening, recording }
+/// 밴드 합주방. 들어가 있는 동안 다른 멤버에게 "연습 중"으로 보인다.
+Future<void> openBandRoom(BuildContext context, BandRoom room) async {
+  final s = AppScope.read(context);
+  s.setCurrentRoom(room.id);
+  try {
+    await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => RoomScreen(room: room.room, bandRoom: room)));
+  } finally {
+    s.setCurrentRoom(null);
+    unawaited(s.refreshRooms());
+  }
+}
 
-/// 녹음 방: 트랙을 섞어 듣고, 들으면서 내 트랙을 한 겹 더 녹음한다.
+enum _Mode { idle, preparing, listening, playing, recording }
+
+/// 합주방(녹음 방): 같이 들을 소리를 골라 각자 연습하고, 내 트랙을 한 겹 더 녹음한다.
+/// 밴드 합주방이면 리더가 정한 설정을 따르고, 리더는 여기서 설정을 고친다.
 class RoomScreen extends StatefulWidget {
-  const RoomScreen({super.key, required this.room});
+  const RoomScreen({super.key, required this.room, this.bandRoom});
   final RecRoom room;
+
+  /// 밴드 합주방이면 그 방. 개인 녹음이면 null.
+  final BandRoom? bandRoom;
 
   @override
   State<RoomScreen> createState() => _RoomScreenState();
@@ -40,6 +62,30 @@ class _RoomScreenState extends State<RoomScreen> {
   late final RecordingStore _rec = _state.rec;
   late final Backend? _backend = _state.backend;
   late RecRoom _room = widget.room;
+  late BandRoom? _bandRoom = widget.bandRoom;
+
+  /// 방 설정. 개인 녹음 방은 방에 적힌 곡과 템포로 만든다.
+  late RoomSettings _st = _bandRoom?.settings.copy() ??
+      RoomSettings(
+        song: _room.videoId == null
+            ? null
+            : Song(title: _room.title, videoId: _room.videoId!),
+        bpm: _room.bpm,
+        timeSignature: TimeSignature(_room.beats, 4),
+        countIn: _state.soloCountIn,
+        firstBeatMs: (_room.startSec * 1000).round(),
+      );
+
+  // 같이 듣기. 기본: 녹음된 트랙, 없으면 메트로놈. 유튜브 원곡은 켜야 나온다.
+  bool _useTracks = true;
+  bool _useClick = false;
+  bool _useVideo = false;
+  /// 사용자가 직접 골랐는지. 고르기 전에는 트랙이 생기고 없어질 때마다 기본값을 다시 정한다.
+  bool _backingTouched = false;
+
+  /// 재생할 때 트랙을 함께 틀지 (재생을 시작할 때 정한다)
+  bool _withTracks = true;
+  Timer? _endTick;
 
   List<Track> _tracks = [];
   bool _loaded = false;
@@ -50,11 +96,12 @@ class _RoomScreenState extends State<RoomScreen> {
 
   _Mode _mode = _Mode.idle;
 
-  /// 한 트랙만 듣는 중이면 그 id
-  String? _only;
+  /// 몇 트랙만 듣는 중이면 그 id 들
+  Set<String>? _only;
 
-  /// 들을 때 영상(또는 메트로놈)도 함께 틀지
-  bool _guide = true;
+  /// 길게 눌러 트랙을 고르는 중이면 고른 id 들
+  Set<String>? _picked;
+
   bool _sharing = false;
 
   /// 멈추거나 새로 시작할 때마다 커진다. 기다리는 사이에 바뀌었으면 그만둔다.
@@ -66,7 +113,9 @@ class _RoomScreenState extends State<RoomScreen> {
   double? _videoStartedAt;
   int _drift = 0;
 
-  bool get _hasVideo => _room.videoId != null;
+  bool get _hasVideo => _st.song != null;
+  bool get _isLeader =>
+      _bandRoom != null && AppScope.read(context).isLeader;
 
   @override
   void initState() {
@@ -79,14 +128,20 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 초대장이 오거나 합주 재생이 시작되면 여기 소리는 멈춘다.
-    final s = AppScope.of(context);
-    final busy = s.invite != null || (s.hosting ?? s.joined)?.cue != null;
-    if (busy && _mode != _Mode.idle) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _stop();
-      });
-    }
+    // 리더가 설정을 바꾸면 멈춰 있을 때 새 설정을 쓴다.
+    final mine = _bandRoom;
+    if (mine == null) return;
+    final latest = AppScope.of(context).roomById(mine.id);
+    if (latest == null || latest.updatedAt == mine.updatedAt) return;
+    if (_mode != _Mode.idle) return;
+    _applyRoom(latest);
+  }
+
+  void _applyRoom(BandRoom room) {
+    _bandRoom = room;
+    _st = room.settings.copy();
+    if (!_hasVideo) _useVideo = false;
+    if (mounted) setState(() {});
   }
 
   @override
@@ -95,6 +150,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _rec.removeListener(_onRec);
     if (_mode == _Mode.recording) unawaited(_rec.finish());
     _tick?.cancel();
+    _endTick?.cancel();
     for (final e in _saveTimers.entries) {
       if (e.value.isActive) {
         e.value.cancel();
@@ -125,13 +181,26 @@ class _RoomScreenState extends State<RoomScreen> {
       return;
     }
     String? error;
+    final band = _bandRoom;
+    if (band != null) {
+      error = await _state.enterRoom(band);
+      if (error != null) {
+        if (mounted) setState(() => _error = error);
+        return;
+      }
+    }
     try {
       final list = await b.tracks(_room.id);
       final ids = {for (final t in list) t.id};
       _wavs.removeWhere((id, _) => !ids.contains(id));
       _solo.removeWhere((id) => !ids.contains(id));
+      _picked?.removeWhere((id) => !ids.contains(id));
       _tracks = list;
       _loaded = true;
+      if (!_backingTouched) {
+        _useTracks = list.isNotEmpty;
+        _useClick = list.isEmpty;
+      }
     } on BackendNotReady {
       error = '서버에 녹음 기능이 아직 설정되지 않았어요';
     } on BackendError catch (e) {
@@ -140,9 +209,10 @@ class _RoomScreenState extends State<RoomScreen> {
     if (mounted) setState(() => _error = error);
   }
 
-  bool _audible(Track t) =>
-      _only == t.id ||
-      (_only == null && !t.muted && (_solo.isEmpty || _solo.contains(t.id)));
+  bool _audible(Track t) => switch (_only) {
+        final only? => only.contains(t.id),
+        null => !t.muted && (_solo.isEmpty || _solo.contains(t.id)),
+      };
 
   double _gain(Track t) => _audible(t) ? t.gain : 0;
 
@@ -166,38 +236,49 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   List<PlayPart> _parts() => [
-        for (final t in _tracks)
-          if (_wavs[t.id] case final wav? when _only == null || _only == t.id)
-            (id: t.id, wav: wav, start: t.start, gain: _gain(t)),
+        if (_withTracks)
+          for (final t in _tracks)
+          if (_wavs[t.id] case final wav?
+              when _only == null || _only!.contains(t.id))
+            (
+              id: t.id,
+              wav: wav,
+              start: t.start,
+              gain: _gain(t),
+              reverb: t.reverb,
+            ),
       ];
 
   // ── 듣기 ──────────────────────────────────────────────────
-  Future<void> _listen({Track? only}) async {
-    final again = _mode == _Mode.listening && _only == only?.id;
+  /// [only] 가 있으면 그 트랙들만 듣는다. [guide] 는 영상이나 메트로놈도 함께 틀지.
+  Future<void> _listen({Set<String>? only, bool guide = true}) async {
+    final again = _mode == _Mode.listening && setEquals(_only, only);
     _stop();
     if (again) return;
     final run = ++_run;
+    _withTracks = true;
     setState(() {
       _mode = _Mode.preparing;
-      _only = only?.id;
+      _only = only;
     });
-    await _fetch(only == null ? _tracks : [only]);
+    await _fetch(
+        only == null ? _tracks : _tracks.where((t) => only.contains(t.id)));
     if (run != _run) return;
     final parts = _parts();
     if (parts.isEmpty) {
       _stop();
       return;
     }
-    final guide = _guide && only == null;
     final first = parts.map((p) => p.start).reduce(min);
     setState(() => _mode = _Mode.listening);
+    _engine.sound = _st.click;
 
-    if (guide && _hasVideo) {
+    if (guide && _useVideo && _hasVideo) {
       // 영상은 바로 시작하지 않으므로, 움직이기 시작한 뒤에 트랙을 맞춘다.
       _engine.volume = 0;
       await _engine.start(
-        bpm: _room.bpm,
-        perBar: _room.beats,
+        bpm: _st.bpm,
+        perBar: _st.timeSignature.beats,
         countIn: 0,
         clickAfterCount: false,
         onSong: (_) => _startVideo(max(0.0, first)),
@@ -211,14 +292,14 @@ class _RoomScreenState extends State<RoomScreen> {
       return;
     }
     if (run != _run) return;
-    // 박자 막대의 첫 박을 곡이 시작한 위치에 맞춘다.
-    final zero = _hasVideo ? _room.startSec : 0.0;
-    _engine.volume = guide ? 1 : 0;
+    // 박자 막대의 첫 박을 곡의 첫 박 위치에 맞춘다.
+    final zero = _st.firstBeatSec;
+    _engine.volume = guide && _useClick ? 1 : 0;
     await _engine.start(
-      bpm: _room.bpm,
-      perBar: _room.beats,
+      bpm: _st.bpm,
+      perBar: _st.timeSignature.beats,
       countIn: 0,
-      clickAfterCount: !_hasVideo,
+      clickAfterCount: true,
       leadSec: () => 0.3 + zero - first,
     );
     if (run != _run) return;
@@ -285,6 +366,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void _stop() {
     _run++;
     _tick?.cancel();
+    _endTick?.cancel();
     _player.stop();
     _engine.stop();
     _videoStartedAt = null;
@@ -296,23 +378,33 @@ class _RoomScreenState extends State<RoomScreen> {
     });
   }
 
-  // ── 쌓아 올려 녹음 ──────────────────────────────────────────
-  Future<void> _record() async {
+  // ── 연습하고 쌓아 올려 녹음 ───────────────────────────────
+  /// 카운트를 세고 같이 듣기로 고른 소리를 함께 튼다. [record] 면 내 연주도 녹음한다.
+  /// 구간이 있으면 끝에서 멈추고, 연습이면 다시 카운트부터 반복한다.
+  Future<void> _play({bool record = false}) async {
     _stop();
     final run = ++_run;
     setState(() => _mode = _Mode.preparing);
-    final problem = await _prepareRoom();
-    if (!mounted) return;
-    if (problem != null) {
-      _stop();
-      _notice(problem);
-      return;
+    if (record) {
+      final problem = await _prepareRoom();
+      if (!mounted) return;
+      if (problem != null) {
+        _stop();
+        _notice(problem);
+        return;
+      }
     }
     if (run != _run) return;
-    await _fetch(_tracks);
+    final st = _st;
+    _withTracks = _useTracks;
+    if (_withTracks) await _fetch(_tracks);
     if (run != _run) return;
-    final video = _hasVideo, from = video ? _room.startSec : 0.0;
-    if (!video && !await _player.prepare(_parts(), from)) {
+    final video = _hasVideo && _useVideo;
+    final from = st.playFromSec;
+    final parts = _parts();
+    // 아무것도 고르지 않았으면 메트로놈이라도 튼다.
+    final click = _useClick || (!video && parts.isEmpty);
+    if (!video && parts.isNotEmpty && !await _player.prepare(parts, from)) {
       if (run == _run) {
         _stop();
         _notice('소리를 준비하지 못했어요');
@@ -320,40 +412,62 @@ class _RoomScreenState extends State<RoomScreen> {
       return;
     }
     if (run != _run) return;
-    setState(() => _mode = _Mode.recording);
-    final ok = await _rec.begin(
-      room: _room,
-      take: _tracks.fold(0, (n, t) => max(n, t.take)) + 1,
-      from: from,
-      name: _state.myName,
-      part: _state.myPart,
-    );
-    if (run != _run) return;
-    if (!ok) {
-      _stop();
-      return;
+    if (record) {
+      setState(() => _mode = _Mode.recording);
+      final ok = await _rec.begin(
+        room: _room,
+        take: _tracks.fold(0, (n, t) => max(n, t.take)) + 1,
+        from: from,
+        name: _state.myName,
+        part: _state.myPart,
+      );
+      if (run != _run) return;
+      if (!ok) {
+        _stop();
+        return;
+      }
+    } else {
+      setState(() => _mode = _Mode.playing);
     }
+    _engine.sound = st.click;
     _engine.volume = 1;
     await _engine.start(
-      bpm: _room.bpm,
-      perBar: _room.beats,
-      countIn: _state.soloCountIn,
-      clickAfterCount: !video,
+      bpm: st.bpm,
+      perBar: st.timeSignature.beats,
+      countIn: st.countIn,
+      clickAfterCount: click,
+      // 미리 틀기: 곡은 카운트가 끝나기 그만큼 전에 시작한다.
+      songOffsetSec: st.songOffsetSec,
       leadSec: () => 0.5,
       onSong: (late) {
-        _rec.songStarted(
-          firstBeat: _engine.firstBeatAt - _engine.clockOffset,
-          songAt: _engine.songAt - _engine.clockOffset,
-        );
+        if (record) {
+          _rec.songStarted(
+            firstBeat: _engine.firstBeatAt - _engine.clockOffset,
+            songAt: _engine.songAt - _engine.clockOffset,
+          );
+        }
         if (video) _startVideo(from + late);
       },
     );
     if (run != _run) return;
     if (video) {
       _follow();
-    } else {
+    } else if (parts.isNotEmpty) {
       _player.play(_engine.songAt);
     }
+    final end = st.loopEndSec;
+    _endTick = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (run != _run) return;
+      final pos = from + (_engine.clock - _engine.songAt);
+      if (end != null && pos >= end) {
+        record ? _stop() : unawaited(_play());
+      } else if (!video &&
+          !click &&
+          parts.isNotEmpty &&
+          _player.positionAt(_engine.clock) > _player.end + 0.3) {
+        _stop();
+      }
+    });
   }
 
   /// 마이크 권한을 받고, 아직 없는 방이면 만든다. 실패하면 안내문.
@@ -384,6 +498,19 @@ class _RoomScreenState extends State<RoomScreen> {
         Timer(const Duration(milliseconds: 500), () => _save(t.id));
   }
 
+  /// 리버브를 켜고 끈다. 재생 중이면 바로 바뀌고, 방 전체에 저장된다.
+  Future<void> _toggleReverb(Track t) async {
+    setState(() => t.reverb = !t.reverb);
+    _player.setReverb(t.id, t.reverb);
+    try {
+      await _backend?.saveReverb(t);
+    } on BackendNotReady {
+      _notice('서버에 리버브 기능이 아직 설정되지 않았어요. 이 화면에서만 들려요');
+    } on BackendError {
+      _notice('리버브를 저장하지 못했어요');
+    }
+  }
+
   Future<void> _save(String id) async {
     final t = _tracks.where((x) => x.id == id).firstOrNull;
     if (t == null) return;
@@ -410,7 +537,7 @@ class _RoomScreenState extends State<RoomScreen> {
       final mix = await compute(mixdown, <MixPart>[
         for (final t in tracks)
           if (_wavs[t.id] case final wav?)
-            (wav: wav, start: t.start, gain: t.gain),
+            (wav: wav, start: t.start, gain: t.gain, reverb: t.reverb),
       ]);
       if (mix == null) return _notice('합칠 소리가 없어요');
       await SharePlus.instance.share(ShareParams(
@@ -444,26 +571,59 @@ class _RoomScreenState extends State<RoomScreen> {
     return ok == true && mounted;
   }
 
-  Future<void> _deleteTrack(Track t) async {
+  // ── 골라서 지우기·듣기 ─────────────────────────────────────
+  void _pick(Track t) {
+    final picked = _picked ?? <String>{};
+    if (!picked.remove(t.id)) picked.add(t.id);
+    setState(() => _picked = picked.isEmpty ? null : picked);
+  }
+
+  void _endPick() => setState(() => _picked = null);
+
+  bool _canDelete(Track t) =>
+      t.userId == _state.myId || _room.hostId == _state.myId;
+
+  Future<void> _deletePicked() async {
+    final picked = _tracks.where((t) => _picked!.contains(t.id)).toList();
+    final mine = picked.where(_canDelete).toList();
+    if (mine.isEmpty) return _notice('다른 사람의 트랙은 지울 수 없어요');
+    final others = picked.length - mine.length;
     if (!await _confirm(
-        '트랙을 삭제할까요?', '${t.label} · 테이크 ${t.take}\n되돌릴 수 없어요.')) {
+        '트랙 ${mine.length}개를 삭제할까요?',
+        '${others > 0 ? '다른 사람의 트랙 $others개는 지우지 않아요.\n' : ''}'
+            '되돌릴 수 없어요.')) {
       return;
     }
     _stop();
-    try {
-      await _backend?.deleteTrack(t);
-    } on BackendError catch (e) {
-      _notice(e.message);
+    final failed = <String>[];
+    for (final t in mine) {
+      try {
+        await _backend?.deleteTrack(t);
+      } on BackendError {
+        failed.add(t.label);
+      }
     }
+    if (failed.isNotEmpty) _notice('지우지 못한 트랙: ${failed.join(', ')}');
+    if (mounted) setState(() => _picked = null);
     await _load();
   }
 
   Future<void> _deleteRoom() async {
-    if (!await _confirm('녹음을 모두 삭제할까요?',
-        '이 방의 트랙 ${_tracks.length}개가 멤버 모두에게서 사라져요.\n되돌릴 수 없어요.')) {
+    final band = _bandRoom;
+    if (!await _confirm(
+        band == null ? '녹음을 모두 삭제할까요?' : '방을 지울까요?',
+        '${band == null ? '' : '방이 목록에서 사라지고, '}'
+            '이 방의 트랙 ${_tracks.length}개가 멤버 모두에게서 사라져요.\n되돌릴 수 없어요.')) {
       return;
     }
     _stop();
+    if (band != null) {
+      final problem = await _state.deleteRoom(band);
+      if (!mounted) return;
+      if (problem != null) return _notice(problem);
+      Navigator.pop(context);
+      return;
+    }
     try {
       await _backend?.deleteRoom(_room);
       if (mounted) Navigator.pop(context);
@@ -472,13 +632,48 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
+  /// 리더: 방 설정을 고친다. 이미 쌓인 녹음은 그대로 둔다.
+  Future<void> _editSettings() async {
+    final band = _bandRoom;
+    if (band == null) return;
+    _stop();
+    final saved = await openRoomSettings(context,
+        room: BandRoom(
+            room: RecRoom(
+                id: _room.id,
+                code: _room.code,
+                hostId: _room.hostId,
+                title: _room.title,
+                videoId: _room.videoId,
+                bpm: _room.bpm,
+                beats: _room.beats,
+                trackCount: _tracks.length),
+            bandId: band.bandId,
+            settings: _st,
+            updatedAt: band.updatedAt));
+    if (saved != null && mounted) _applyRoom(saved);
+  }
+
   // ── 화면 ──────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final inSession = s.hosting != null || s.joined != null;
     final isHost = _room.hostId == s.myId;
     final recording = _mode == _Mode.recording;
+    final picked = _picked;
+    return PopScope(
+      // 고르는 중에 뒤로 가면 고르기만 끝낸다.
+      canPop: picked == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _endPick();
+      },
+      child: _scaffold(s, isHost, recording, picked),
+    );
+  }
+
+  Widget _scaffold(
+      AppState s, bool isHost, bool recording, Set<String>? picked) {
+    final idle = _mode == _Mode.idle;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -486,23 +681,26 @@ class _RoomScreenState extends State<RoomScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(8),
-              child: BackHeader(
-                title: _room.title,
-                trailing: _room.isDraft || recording
-                    ? null
-                    : _menu(canDeleteRoom: isHost && !inSession),
-              ),
+              child: picked != null
+                  ? _pickHeader(picked)
+                  : BackHeader(
+                      title: _bandRoom?.title ?? _room.title,
+                      trailing: _room.isDraft || recording
+                          ? null
+                          : _menu(canDeleteRoom: isHost),
+                    ),
             ),
-            if (_room.videoId case final vid?)
+            if (picked == null) _summary(s),
+            if (_st.song case final song? when _useVideo)
               IgnorePointer(
-                child:
-                    VideoPanel(key: _video, videoId: vid, showControls: false),
+                child: VideoPanel(
+                    key: _video, videoId: song.videoId, showControls: false),
               ),
             SizedBox(
               height: 110,
               child: BeatField(
                 engine: _engine,
-                beats: _room.beats,
+                beats: _st.timeSignature.beats,
                 accent: HapjuColors.ensemble,
                 numberSize: 72,
               ),
@@ -517,7 +715,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       child: Text(
                           _error ??
                               (_loaded
-                                  ? '아직 트랙이 없어요. 이어폰을 쓰고 [녹음]을 누르면 카운트 뒤에 시작해요.'
+                                  ? '아직 녹음이 없어요. 이어폰을 쓰고 [녹음]을 누르면 카운트 뒤에 시작해요.'
                                   : '불러오는 중…'),
                           style: krStyle(14, color: HapjuColors.textMuted)),
                     ),
@@ -525,16 +723,19 @@ class _RoomScreenState extends State<RoomScreen> {
                     TrackTile(
                       key: ValueKey(t.id),
                       track: t,
-                      playing: _only == t.id,
+                      playing: setEquals(_only, {t.id}),
                       solo: _solo.contains(t.id),
-                      canDelete: !recording && (t.userId == s.myId || isHost),
+                      checked: picked?.contains(t.id),
+                      onPick: () => _pick(t),
+                      onLongPress: recording ? null : () => _pick(t),
                       onPlay: recording || _mode == _Mode.preparing
                           ? null
-                          : () => _listen(only: t),
+                          : () => _listen(only: {t.id}, guide: false),
                       onMute: () {
                         t.muted = !t.muted;
                         _mixed(t);
                       },
+                      onReverb: () => _toggleReverb(t),
                       onSolo: () {
                         if (!_solo.remove(t.id)) _solo.add(t.id);
                         _mixed(t, save: false);
@@ -544,19 +745,8 @@ class _RoomScreenState extends State<RoomScreen> {
                         _mixed(t);
                       },
                       onShift: recording ? null : (ms) => _shift(t, ms),
-                      onDelete: () => _deleteTrack(t),
                     ),
-                  SettingRow(
-                    label: _hasVideo ? '들을 때 영상도 함께' : '들을 때 메트로놈도 함께',
-                    trailing: AccentSwitch(
-                      semanticLabel: '반주 함께 듣기',
-                      value: _guide,
-                      accent: HapjuColors.ensemble,
-                      onChanged: _mode == _Mode.idle
-                          ? (v) => setState(() => _guide = v)
-                          : null,
-                    ),
-                  ),
+                  _backingRow(enabled: idle),
                   _latencyRow(s),
                 ],
               ),
@@ -564,11 +754,63 @@ class _RoomScreenState extends State<RoomScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: Column(
-                children: [_statusLine(), _buttons(canRecord: !inSession)],
+                children: [
+                  _statusLine(),
+                  if (picked != null && _mode == _Mode.idle)
+                    _pickButtons(picked)
+                  else
+                    _buttons(),
+                ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _pickHeader(Set<String> picked) {
+    final all = picked.length == _tracks.length;
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: '선택 끝내기',
+            onPressed: _endPick,
+            icon: const Icon(Icons.close_rounded, size: 22),
+          ),
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text('${picked.length}개 선택',
+                  style: krStyle(20, weight: FontWeight.w800)),
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(
+                () => _picked = all ? null : {for (final t in _tracks) t.id}),
+            child: Text(all ? '모두 해제' : '모두 선택'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 고르기는 여러 트랙을 한 번에 지울 때만 쓴다. 골라 듣기는 트랙의 S 로 한다.
+  Widget _pickButtons(Set<String> picked) {
+    final n = _tracks.where((t) => picked.contains(t.id) && _canDelete(t)).length;
+    return SizedBox(
+      width: double.infinity,
+      child: PillButton(
+        label: picked.isEmpty
+            ? '지울 트랙을 골라 주세요'
+            : n == 0
+                ? '지울 수 있는 트랙이 없어요'
+                : '트랙 $n개 삭제',
+        icon: Icons.delete_outline_rounded,
+        color: HapjuColors.danger,
+        onPressed: n > 0 && !_sharing ? _deletePicked : null,
       ),
     );
   }
@@ -580,8 +822,16 @@ class _RoomScreenState extends State<RoomScreen> {
           PopupMenuItem(value: _load, child: const Text('새로고침')),
           if (_tracks.isNotEmpty && !_sharing)
             PopupMenuItem(value: _share, child: const Text('하나로 합쳐 공유')),
+          if (_tracks.isNotEmpty && _mode == _Mode.idle)
+            PopupMenuItem(
+                value: () => setState(() => _picked = <String>{}),
+                child: const Text('트랙 지우기')),
+          if (_isLeader)
+            PopupMenuItem(value: _editSettings, child: const Text('방 설정')),
           if (canDeleteRoom)
-            PopupMenuItem(value: _deleteRoom, child: const Text('녹음 모두 삭제')),
+            PopupMenuItem(
+                value: _deleteRoom,
+                child: Text(_bandRoom == null ? '녹음 모두 삭제' : '방 지우기')),
         ],
       );
 
@@ -637,7 +887,75 @@ class _RoomScreenState extends State<RoomScreen> {
         },
       );
 
-  Widget _buttons({required bool canRecord}) {
+  /// 방 설정 요약과 지금 들어와 있는 사람
+  Widget _summary(AppState s) {
+    final st = _st;
+    final people = _bandRoom == null ? const <String>[] : s.peopleIn(_room.id);
+    final parts = [
+      '${st.bpm} BPM · ${st.timeSignature.label}',
+      '카운트 ${st.countIn}',
+      if (st.song != null && st.firstBeatMs > 0)
+        '첫 박 ${formatMs(st.firstBeatMs)}',
+      if (st.lead > 0) '미리 틀기 ${st.lead}박',
+      if (st.loopReady) '${st.loopFromBar}–${st.loopToBar}마디',
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: Text(
+          [parts.join(' · '), if (people.isNotEmpty) '${people.join(', ')} 연습 중']
+              .join('\n'),
+          style: krStyle(12, color: HapjuColors.textMuted, height: 1.4)),
+    );
+  }
+
+  /// 같이 듣기 고르기
+  Widget _backingRow({required bool enabled}) {
+    Widget chip(String label, bool value, ValueChanged<bool> onChanged) =>
+        FilterChip(
+          label: Text(label),
+          selected: value,
+          showCheckmark: false,
+          onSelected: enabled
+              ? (v) => setState(() {
+                    _backingTouched = true;
+                    onChanged(v);
+                  })
+              : null,
+          labelStyle: krStyle(13,
+              weight: FontWeight.w700,
+              color: value ? HapjuColors.onAccent : HapjuColors.textSub),
+          selectedColor: HapjuColors.ensemble,
+          backgroundColor: Colors.transparent,
+          shape: StadiumBorder(
+            side: BorderSide(
+                color: value ? HapjuColors.ensemble : HapjuColors.lineStrong),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: HapjuColors.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('같이 듣기', style: krStyle(15, weight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              chip('녹음된 트랙', _useTracks, (v) => _useTracks = v),
+              chip('메트로놈', _useClick, (v) => _useClick = v),
+              if (_hasVideo) chip('유튜브 원곡', _useVideo, (v) => _useVideo = v),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buttons() {
     if (_mode != _Mode.idle) {
       return SizedBox(
         width: double.infinity,
@@ -652,24 +970,22 @@ class _RoomScreenState extends State<RoomScreen> {
       children: [
         Expanded(
           child: PillButton(
-            label: '모두 듣기',
+            label: '재생',
             icon: Icons.play_arrow_rounded,
             color: HapjuColors.text,
-            onPressed: _tracks.isEmpty || _sharing ? null : _listen,
+            onPressed: _loaded && !_sharing ? _play : null,
           ),
         ),
-        // 합주 중에는 합주 화면에서 함께 녹음한다.
-        if (canRecord) ...[
-          const SizedBox(width: 10),
-          Expanded(
-            child: PillButton(
-              label: '녹음',
-              icon: Icons.mic_rounded,
-              color: HapjuColors.ensemble,
-              onPressed: _loaded && !_sharing ? _record : null,
-            ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: PillButton(
+            label: '녹음',
+            icon: Icons.mic_rounded,
+            color: HapjuColors.ensemble,
+            onPressed:
+                _loaded && !_sharing ? () => _play(record: true) : null,
           ),
-        ],
+        ),
       ],
     );
   }

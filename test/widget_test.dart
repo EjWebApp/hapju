@@ -5,6 +5,7 @@ import 'package:hapju/audio/beat_engine.dart';
 import 'package:hapju/audio/click_sounds.dart';
 import 'package:hapju/auth/auth_service.dart';
 import 'package:hapju/models/models.dart';
+import 'package:hapju/models/recording.dart';
 import 'package:hapju/state/app_state.dart';
 import 'package:hapju/state/recording_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,7 +16,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  group('합주', () {
+  group('합주방', () {
     late Hub hub;
     late AppState leader, member;
 
@@ -31,8 +32,7 @@ void main() {
       leader = AppState(rec: RecordingStore(mic: FakeMic()));
       member = AppState(rec: RecordingStore(mic: FakeMic()));
       await leader.attach(FakeBackend(hub, 'L'), '리더');
-      // 멤버 기기는 시계가 3초 틀어져 있다고 치자.
-      await member.attach(FakeBackend(hub, 'M', skewMs: 3000), '멤버');
+      await member.attach(FakeBackend(hub, 'M'), '멤버');
       await settle();
     });
 
@@ -41,13 +41,6 @@ void main() {
       member.dispose();
     });
 
-    Future<void> join() async {
-      leader.prepareInvites();
-      leader.sendInvites();
-      member.acceptInvite();
-      await settle();
-    }
-
     test('실제 접속한 사람만 센다', () {
       expect(leader.onlineCount, 2);
       expect(leader.bandSize, 3);
@@ -55,95 +48,146 @@ void main() {
           [('M', true), ('X', false)]);
     });
 
-    test('초대는 접속한 멤버에게만 가고, 수락하면 들어온다', () async {
-      leader.prepareInvites();
-      expect(leader.invitees.map((m) => m.id), ['M']);
-      leader.sendInvites();
-      expect(member.invite?.session.leaderName, '리더');
-      expect(leader.members.first.status, InviteStatus.pending);
-      member.acceptInvite();
+    test('밴드를 만든 사람만 리더이고, 리더만 방을 만든다', () async {
+      expect(leader.isLeader, isTrue);
+      expect(member.isLeader, isFalse);
+      final denied = await member.createRoom(RoomSettings());
+      expect(denied.room, isNull);
+      expect(denied.problem, isNotNull);
+      expect(hub.bandRooms, isEmpty);
+
+      final made = await leader.createRoom(RoomSettings(name: '주말 합주곡'));
+      expect(made.problem, isNull);
+      expect(leader.rooms.single.title, '주말 합주곡');
+    });
+
+    test('방이 생기거나 바뀌면 멤버 목록에도 바로 나온다', () async {
+      expect(member.roomsLoaded, isTrue);
+      expect(member.rooms, isEmpty);
+      await leader.createRoom(RoomSettings(bpm: 90));
       await settle();
-      expect(leader.members.first.status, InviteStatus.accepted);
-      expect(leader.acceptedCount, 1);
+      expect(member.rooms.single.settings.bpm, 90);
+
+      final next = leader.rooms.single.settings.copy()..bpm = 132;
+      expect(await leader.updateRoom(leader.rooms.single, next), isNull);
+      await settle();
+      expect(member.rooms.single.settings.bpm, 132);
+      // 멤버는 설정을 바꿀 수 없다.
+      expect(await member.updateRoom(member.rooms.single, RoomSettings()),
+          isNotNull);
     });
 
-    test('거절, 그리고 다시 초대', () {
-      leader.prepareInvites();
-      leader.sendInvites();
-      member.declineInvite();
-      expect(leader.members.first.status, InviteStatus.declined);
-      leader.reinvite();
-      expect(leader.members.first.status, InviteStatus.pending);
-      expect(member.invite, isNotNull);
+    test('누가 어느 방에서 연습 중인지 보이고, 나오면 사라진다', () async {
+      await leader.createRoom(RoomSettings());
+      await settle();
+      final id = member.rooms.single.id;
+      member.setCurrentRoom(id);
+      await settle();
+      expect(leader.peopleIn(id), ['멤버']);
+      member.setCurrentRoom(null);
+      await settle();
+      expect(leader.peopleIn(id), isEmpty);
     });
 
-    test('재생: 같은 명령을 받고, 시계가 달라도 남은 시간이 같다', () async {
-      await join();
-      leader.startSession();
-      await leader.playAll();
-      final a = leader.hosting!.cue!, b = member.joined!.cue!;
-      expect(b.id, a.id);
-      expect(member.joined!.live, isTrue);
-      // 멤버의 서버 시각은 자기 시계 + 3초로 계산돼야 한다.
-      expect(member.serverNowMs - leader.serverNowMs, closeTo(3000, 30));
+    test('리더가 방을 지우면 녹음도 사라지고, 멤버는 지울 수 없다', () async {
+      await leader.createRoom(RoomSettings());
+      await settle();
+      final room = member.rooms.single;
+      hub.tracks.add(Track(
+          id: 't',
+          roomId: room.id,
+          userId: 'M',
+          take: 1,
+          name: '멤버',
+          instrument: '베이스',
+          path: 'p',
+          duration: 1,
+          sampleRate: 1000,
+          songStart: 0));
+      expect(await member.deleteRoom(room), isNotNull);
+      expect(hub.tracks, hasLength(1));
+      expect(await leader.deleteRoom(leader.rooms.single), isNull);
+      await settle();
+      expect(member.rooms, isEmpty);
+      expect(hub.tracks, isEmpty);
+    });
+  });
+
+  group('방 설정', () {
+    test('유튜브 시작 맞춤: 첫 박 위치와 미리 틀기', () {
+      final st = RoomSettings(
+          song: const Song(title: '곡', videoId: 'r-Z8KuwI7Gc'),
+          bpm: 120, // 1박 0.5초
+          countIn: 4,
+          firstBeatMs: 3000);
+      expect((st.entrySec, st.playFromSec, st.songOffsetSec), (3.0, 3.0, 0.0));
+      // 1박 먼저 들어가는 곡: 카운트 마지막 박부터 영상을 튼다.
+      st.leadBeats = 1;
+      expect((st.playFromSec, st.songOffsetSec), (2.5, -0.5));
+      // 카운트보다 길게 미리 틀 수는 없다.
+      st.leadBeats = 6;
+      expect(st.lead, 4);
+      expect(st.playFromSec, 1.0);
+      // 영상 0초보다 앞에서 틀 수는 없다.
+      st
+        ..firstBeatMs = 200
+        ..leadBeats = 1;
+      expect(st.playFromSec, 0);
+      expect(st.songOffsetSec, closeTo(-0.2, 1e-9));
+    });
+
+    test('구간은 첫 박부터 마디로 센다', () {
+      final st = RoomSettings(
+          song: const Song(title: '곡', videoId: 'r-Z8KuwI7Gc'),
+          bpm: 120, // 1마디 2초
+          firstBeatMs: 3000,
+          loop: true,
+          loopFromBar: 3,
+          loopToBar: 4);
+      expect(st.entrySec, 7.0);
+      expect(st.loopEndSec, 11.0);
+      st.loop = false;
+      expect((st.entrySec, st.loopEndSec), (3.0, null));
+    });
+
+    test('메트로놈 방은 첫 박 위치와 미리 틀기를 쓰지 않는다', () {
+      final st = RoomSettings(firstBeatMs: 5000, leadBeats: 2);
+      expect((st.entrySec, st.playFromSec, st.lead), (0.0, 0.0, 0));
+      expect(st.title, '메트로놈 100 BPM');
+    });
+
+    test('기존 녹음과 어긋나는 변경만 알린다', () {
+      RoomSettings video() => RoomSettings(
+          song: const Song(title: '곡', videoId: 'r-Z8KuwI7Gc'), bpm: 100);
+      expect(video().breaksTracksOf(video()..firstBeatMs = 900), isFalse);
+      expect((video()..bpm = 120).breaksTracksOf(video()), isFalse);
+      expect(RoomSettings().breaksTracksOf(video()), isTrue);
+      expect(RoomSettings(bpm: 120).breaksTracksOf(RoomSettings()), isTrue);
       expect(
-          a.startAtMs - leader.serverNowMs, closeTo(AppState.startLeadMs, 30));
-      leader.pauseAll(atSec: 12.5);
-      expect(member.joined!.cue, isNull);
-      expect(member.joined!.posSec, 12.5);
+          RoomSettings(timeSignature: const TimeSignature(3, 4))
+              .breaksTracksOf(RoomSettings()),
+          isTrue);
     });
 
-    test('설정이 멤버에게 전해지고, 메트로놈 템포 변경은 다시 맞춰 시작한다', () async {
-      await join();
-      // 녹음 중에는 템포가 고정되므로 끄고 본다.
-      await leader.setRecording(false);
-      leader.startSession();
-      await leader.playAll();
-      final first = member.joined!.cue!.id;
-      leader.setBpm(132);
-      await settle(450);
-      expect(member.joined!.settings.bpm, 132);
-      expect(member.joined!.cue!.id, isNot(first));
-      expect(member.joined!.cue!.countIn, 0);
-    });
-
-    test('멤버 요청: 일시정지는 허락한 경우만, 템포는 승인해야', () async {
-      await join();
-      leader.startSession();
-      await leader.playAll();
-      leader.settings.allowMemberPause = false;
-      member.askPause(3);
-      expect(leader.hosting!.cue, isNotNull);
-      leader.settings.allowMemberPause = true;
-      member.askPause(3);
-      expect(leader.hosting!.cue, isNull);
-      expect(leader.hosting!.posSec, 3);
-
-      leader.settings.allowTempoRequest = true;
-      member.askTempo(90);
-      expect(leader.tempoRequest?.bpm, 90);
-      expect(leader.settings.bpm, 100);
-      leader.answerTempoRequest(true);
-      expect(leader.settings.bpm, 90);
-    });
-
-    test('늦게 온 멤버는 진행 중인 합주로 들어간다', () async {
-      leader.prepareInvites();
-      leader.sendInvites();
-      member.expireInvite();
-      expect(member.ongoing?.leaderId, 'L');
-      member.joinSession(member.ongoing!);
-      await settle();
-      expect(leader.acceptedCount, 1);
-    });
-
-    test('리더가 끝내면 멤버도 닫히고, 남은 흔적이 없다', () async {
-      await join();
-      leader.endSession();
-      expect(member.joined, isNull);
-      expect(member.closedReason, isNotNull);
-      expect(member.ongoing, isNull);
-      expect(leader.members.first.status, InviteStatus.none);
+    test('저장했다 읽으면 그대로이고, 범위를 넘는 값은 줄인다', () {
+      final st = RoomSettings(
+          name: '방',
+          song: const Song(title: '곡', videoId: 'r-Z8KuwI7Gc'),
+          bpm: 87,
+          timeSignature: const TimeSignature(6, 8),
+          countIn: 2,
+          firstBeatMs: 1234,
+          leadBeats: 1,
+          loop: true,
+          loopFromBar: 5,
+          loopToBar: 9,
+          click: ClickSound.hihat);
+      final back = RoomSettings.fromJson(
+          jsonDecode(jsonEncode(st.toJson())) as Map<String, dynamic>);
+      expect(back.toJson(), st.toJson());
+      expect(RoomSettings.fromJson({'bpm': 500}).bpm, 300);
+      expect(RoomSettings.fromJson({'bpm': 10}).bpm, 30);
+      expect(RoomSettings.fromJson({'firstBeatMs': -5}).firstBeatMs, 0);
     });
   });
 
@@ -237,14 +281,15 @@ void main() {
     expect(name(null, null), '이름 없음');
   });
 
-  test('템포 범위와 시간 입력', () {
-    final s = AppState()..setBpm(500);
-    expect(s.settings.bpm, 300);
-    s.setBpm(10);
-    expect(s.settings.bpm, 30);
+  test('시간 입력', () {
     expect(parseSec('1:05'), 65);
     expect(parseSec('90'), 90);
     expect(parseSec('1:75'), isNull);
-    s.dispose();
+    expect(parseMs('0:03.25'), 3250);
+    expect(parseMs('1:02'), 62000);
+    expect(parseMs('83.5'), 83500);
+    expect(parseMs('1:75'), isNull);
+    expect(parseMs('abc'), isNull);
+    expect(formatMs(63250), '1:03.250');
   });
 }

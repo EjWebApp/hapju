@@ -27,6 +27,15 @@ class SupabaseBackend implements Backend {
       if (e.message.contains('band not found')) {
         throw const BackendError('그 코드의 밴드를 찾지 못했어요');
       }
+      if (e.message.contains('leader only')) {
+        throw const BackendError('리더만 할 수 있어요');
+      }
+      if (e.message.contains('room not found')) {
+        throw const BackendError('방을 찾지 못했어요. 리더가 지웠을 수 있어요');
+      }
+      if (e.message.contains('not a band member')) {
+        throw const BackendError('밴드 멤버만 들어갈 수 있어요');
+      }
       debugPrint('서버 오류: ${e.code} ${e.message}');
       throw const BackendError('서버에서 처리하지 못했어요. 다시 시도해 주세요');
     } on StorageException catch (e) {
@@ -160,24 +169,75 @@ class SupabaseBackend implements Backend {
       });
 
   @override
-  Future<RecRoom> joinRoom(String code) => _guard(() async {
-        final r = await _client.rpc<Map<String, dynamic>>('join_session',
-            params: {'p_code': code});
-        return RecRoom.fromJson(r)!;
+  Future<List<RecRoom>> rooms() => _guard(() async {
+        List<Map<String, dynamic>> rows;
+        try {
+          rows = await _client
+              .from('sessions')
+              .select('$_roomColumns, tracks(id), band_rooms(band_id)')
+              .order('created_at', ascending: false)
+              .limit(200);
+        } on PostgrestException catch (e) {
+          // 합주방 테이블을 아직 만들지 않았으면 모두 개인 녹음이다.
+          if (e.code != 'PGRST200') rethrow;
+          rows = await _client
+              .from('sessions')
+              .select('$_roomColumns, tracks(id)')
+              .order('created_at', ascending: false)
+              .limit(200);
+        }
+        return [
+          for (final r in rows)
+            if (r['band_rooms'] == null ||
+                (r['band_rooms'] is List && (r['band_rooms'] as List).isEmpty))
+              if (RecRoom.fromJson(r) case final room? when room.trackCount > 0)
+                room,
+        ];
       });
 
   @override
-  Future<List<RecRoom>> rooms() => _guard(() async {
-        final rows = await _client
-            .from('sessions')
-            .select('$_roomColumns, tracks(id)')
-            .order('created_at', ascending: false)
-            .limit(200);
+  Future<List<BandRoom>> bandRooms(String bandId) => _guard(() async {
+        final rows = await _client.rpc<List<dynamic>>('list_band_rooms',
+            params: {'p_band': bandId});
         return rows
-            .map(RecRoom.fromJson)
-            .whereType<RecRoom>()
-            .where((r) => r.trackCount > 0)
+            .map((r) => BandRoom.fromJson(r, bandId))
+            .whereType<BandRoom>()
             .toList();
+      });
+
+  Map<String, dynamic> _roomParams(RoomSettings st) => {
+        'p_settings': st.toJson(),
+        'p_vid': st.song?.videoId,
+        'p_title': st.title,
+        'p_bpm': st.bpm,
+        'p_beats': st.timeSignature.beats,
+        'p_start': st.firstBeatSec,
+      };
+
+  @override
+  Future<BandRoom> createBandRoom(String bandId, RoomSettings settings) =>
+      _guard(() async {
+        final r = await _client.rpc<Map<String, dynamic>>('create_band_room',
+            params: {'p_band': bandId, ..._roomParams(settings)});
+        return BandRoom(
+          room: RecRoom.fromJson(r)!,
+          bandId: bandId,
+          settings: settings.copy(),
+          updatedAt: DateTime.now(),
+        );
+      });
+
+  @override
+  Future<void> updateBandRoom(BandRoom room, RoomSettings settings) =>
+      _guard(() async {
+        await _client.rpc<void>('update_band_room',
+            params: {'p_session': room.id, ..._roomParams(settings)});
+      });
+
+  @override
+  Future<void> enterBandRoom(BandRoom room) => _guard(() async {
+        await _client.rpc<Map<String, dynamic>>('enter_band_room',
+            params: {'p_session': room.id});
       });
 
   @override
@@ -199,7 +259,24 @@ class SupabaseBackend implements Backend {
             .eq('session_id', roomId)
             .order('take', ascending: true)
             .order('created_at', ascending: true);
-        return rows.map(Track.fromJson).toList();
+        final tracks = rows.map(Track.fromJson).toList();
+        try {
+          final fx = await _client
+              .from('track_fx')
+              .select('track_id, reverb')
+              .eq('session_id', roomId);
+          final on = {
+            for (final f in fx)
+              if (f['reverb'] == true) f['track_id'] as String,
+          };
+          for (final t in tracks) {
+            t.reverb = on.contains(t.id);
+          }
+        } on PostgrestException catch (e) {
+          // 효과 테이블을 아직 만들지 않았으면 효과 없이 듣는다.
+          if (!const {'42P01', 'PGRST205'}.contains(e.code)) rethrow;
+        }
+        return tracks;
       });
 
   @override
@@ -232,15 +309,19 @@ class SupabaseBackend implements Backend {
       });
 
   @override
-  Future<void> deleteTrack(Track track) => _guard(() async {
-        await _files.remove([track.path]);
-        await _client.from('tracks').delete().eq('id', track.id);
+  Future<void> saveReverb(Track track) => _guard(() async {
+        await _client.from('track_fx').upsert({
+          'track_id': track.id,
+          'session_id': track.roomId,
+          'reverb': track.reverb,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        });
       });
 
   @override
-  Future<double> serverNow() => _guard(() async {
-        final v = await _client.rpc<num>('server_now');
-        return v.toDouble();
+  Future<void> deleteTrack(Track track) => _guard(() async {
+        await _files.remove([track.path]);
+        await _client.from('tracks').delete().eq('id', track.id);
       });
 
   @override

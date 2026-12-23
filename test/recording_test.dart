@@ -44,9 +44,9 @@ void main() {
       final a = List.filled(100, 8000), b = List.filled(100, 4000);
       // b 는 a 보다 0.05초(50샘플) 늦게 시작한다.
       final mix = decodeWav(mixdown([
-        (wav: wavOf(a), start: -1, gain: 1),
-        (wav: wavOf(b), start: -0.95, gain: 0.5),
-        (wav: wavOf(b), start: -5, gain: 0),
+        (wav: wavOf(a), start: -1, gain: 1, reverb: false),
+        (wav: wavOf(b), start: -0.95, gain: 0.5, reverb: false),
+        (wav: wavOf(b), start: -5, gain: 0, reverb: false),
       ])!);
       expect(mix.samples[10], closeTo(8000, 2));
       expect(mix.samples[75], closeTo(10000, 2));
@@ -54,17 +54,38 @@ void main() {
 
       final loud = List.filled(100, 30000);
       final clipped = decodeWav(mixdown([
-        (wav: wavOf(loud), start: 0, gain: 1),
-        (wav: wavOf(loud), start: 0, gain: 1),
+        (wav: wavOf(loud), start: 0, gain: 1, reverb: false),
+        (wav: wavOf(loud), start: 0, gain: 1, reverb: false),
       ])!);
       expect(clipped.samples.reduce(max), closeTo(0.98 * 32767, 2));
-      expect(mixdown([(wav: wavOf(a), start: 0, gain: 0)]), isNull);
+      expect(mixdown([(wav: wavOf(a), start: 0, gain: 0, reverb: false)]), isNull);
+    });
+
+    test('리버브: 끄면 그대로, 켜면 꼬리가 남고, 공유 파일에도 들어간다', () {
+      final impulse = Float32List(4000)..[0] = 0.5;
+      // 세기 0 이면 소리가 그대로다.
+      expect(freeverb(impulse, wet: 0), impulse);
+      final wet = freeverb(impulse, tailSamples: 2000);
+      expect(wet.length, 6000);
+      expect(wet[0], closeTo(0.5 * (1 - reverbWet), 1e-6));
+      // 가장 짧은 지연(1116샘플) 전에는 울림이 없고, 뒤에는 남는다.
+      expect(wet.sublist(1, 1116).every((v) => v == 0), isTrue);
+      expect(wet.sublist(1116, 4000).any((v) => v.abs() > 1e-4), isTrue);
+
+      final dry = decodeWav(mixdown([
+        (wav: wavOf(List.filled(1000, 8000)), start: 0, gain: 1, reverb: false),
+      ])!);
+      final rev = decodeWav(mixdown([
+        (wav: wavOf(List.filled(1000, 8000)), start: 0, gain: 1, reverb: true),
+      ])!);
+      expect(rev.seconds - dry.seconds, closeTo(reverbTailSec, 0.01));
+      expect(rev.samples.sublist(1000).any((v) => v != 0), isTrue);
     });
 
     test('샘플레이트가 달라도 길이와 시간이 맞는다', () {
       final mix = decodeWav(mixdown([
-        (wav: wavOf(List.filled(1000, 1000)), start: 0, gain: 1),
-        (wav: wavOf(List.filled(2000, 1000), rate: 2000), start: 0, gain: 1),
+        (wav: wavOf(List.filled(1000, 1000)), start: 0, gain: 1, reverb: false),
+        (wav: wavOf(List.filled(2000, 1000), rate: 2000), start: 0, gain: 1, reverb: false),
       ])!);
       expect(mix.rate, 2000);
       expect(mix.seconds, closeTo(1, 0.01));
@@ -133,7 +154,6 @@ void main() {
                   RecordingStore.defaultLatencyMs / 1000,
               0.002));
       expect(t.path, 'r/M/${t.id}.wav');
-      expect(hub.entered, {'M'}); // 올리기 전에 방에 들어간다
       expect(rec.uploaded, 1);
     });
 
@@ -168,6 +188,41 @@ void main() {
       expect(rec.message, contains('싱크'));
     });
 
+    test('방금 올린 내 녹음만 지우고, 다음 녹음을 시작하면 지울 수 없다', () async {
+      final other = Track(
+          id: 'o',
+          roomId: 'r',
+          userId: 'L',
+          take: 1,
+          name: '리더',
+          instrument: '기타',
+          path: 'r/L/o.wav',
+          duration: 3,
+          sampleRate: 1000,
+          songStart: 0);
+      hub.tracks.add(other);
+      await begin();
+      rec.songStarted(firstBeat: 100, songAt: 102);
+      await rec.finish();
+      final mine = hub.tracks.last;
+      expect(rec.lastUploaded?.id, mine.id);
+      expect(rec.canDeleteLast, isTrue);
+      final before = rec.uploaded;
+      await rec.deleteLast();
+      expect(hub.tracks.map((t) => t.id), [other.id]);
+      expect(rec.lastUploaded, isNull);
+      expect(rec.uploaded, before + 1); // 트랙 화면이 다시 받는다
+      expect(rec.message, contains('지웠어요'));
+
+      await begin();
+      rec.songStarted(firstBeat: 100, songAt: 102);
+      await rec.finish();
+      await begin(); // 다음 녹음을 시작하면 앞 녹음은 지울 수 없다
+      expect(rec.lastUploaded, isNull);
+      expect(rec.canDeleteLast, isFalse);
+      await rec.finish(discard: true);
+    });
+
     test('카운트 중에 멈추면 버린다', () async {
       await begin();
       await rec.finish();
@@ -188,9 +243,8 @@ void main() {
     });
   });
 
-  group('합주 녹음', () {
+  group('합주방 녹음', () {
     late Hub hub;
-    late FakeMic leaderMic;
     late AppState leader, member;
 
     setUp(() async {
@@ -201,17 +255,13 @@ void main() {
             BandMember(id: 'M', name: '멤버', part: '베이스'),
           ]),
         ];
-      leaderMic = FakeMic();
-      leader = AppState(rec: RecordingStore(mic: leaderMic));
-      member = AppState(rec: RecordingStore(mic: FakeMic()));
+      leader = AppState(rec: RecordingStore(mic: FakeMic()));
+      member = AppState(
+          rec: RecordingStore(
+              mic: FakeMic()..take = MicTake(Pcm(Int16List(5000), 1000), 99)));
       await leader.attach(FakeBackend(hub, 'L'), '리더');
       await member.attach(FakeBackend(hub, 'M'), '멤버');
       await settle();
-      leader.prepareInvites();
-      leader.sendInvites();
-      member.acceptInvite();
-      await settle();
-      leader.startSession();
     });
 
     tearDown(() {
@@ -219,68 +269,33 @@ void main() {
       member.dispose();
     });
 
-    test('녹음은 처음부터 켜져 있고, 멤버도 방에 들어간다', () async {
-      expect(leader.hosting!.recording, isTrue);
-      expect(leader.rec.armed, isTrue);
-      expect(member.joined!.recording, isTrue);
-      expect(member.joined!.room!.id, leader.hosting!.room!.id);
-      expect(hub.entered, contains('M'));
-      expect(member.rec.armed, isTrue);
-      // 멤버는 자기 녹음만 끌 수 있다.
-      await member.setMyRecording(false);
-      expect(member.rec.armed, isFalse);
-    });
-
-    test('리더가 끄고 다시 켤 수 있다', () async {
-      await leader.setRecording(false);
+    test('멤버가 방에 들어가 각자 녹음하면 방에 쌓이고, 지우기 전까지 남는다', () async {
+      final made = await leader.createRoom(RoomSettings(bpm: 90));
       await settle();
-      expect(member.joined!.recording, isFalse);
-      expect(await leader.setRecording(true), isNull);
+      final room = member.rooms.single;
+      expect(room.id, made.room!.id);
+      expect(await member.enterRoom(room), isNull);
+      expect(hub.entered[room.id], contains('M'));
+
+      await member.rec
+          .begin(room: room.room, take: 1, from: 0, name: '멤버', part: '베이스');
+      member.rec.songStarted(firstBeat: 100, songAt: 102);
+      await member.rec.finish();
+      expect(hub.tracks.single.roomId, room.id);
+
+      // 설정을 바꿔도 녹음은 그대로 남는다.
+      await leader.updateRoom(leader.rooms.single, RoomSettings(bpm: 120));
       await settle();
-      expect(member.joined!.recording, isTrue);
+      expect(member.rooms.single.settings.bpm, 120);
+      expect(member.rooms.single.room.trackCount, 1);
     });
 
-    test('재생마다 테이크 번호가 오르고, 녹음 중에는 템포가 고정된다', () async {
-      await leader.setRecording(true);
-      await leader.playAll();
-      expect(member.joined!.cue!.take, 1);
-      leader.setBpm(150);
-      expect(leader.settings.bpm, 100);
-      leader.pauseAll();
-      await leader.playAll();
-      expect(member.joined!.cue!.take, 2);
-      leader.pauseAll();
-      await leader.setRecording(false);
-      await leader.playAll();
-      expect(member.joined!.cue!.take, 0);
-    });
-
-    test('메트로놈 템포가 바뀌면 새 방에 모은다', () async {
-      await leader.setRecording(true);
-      final first = leader.hosting!.room!.id;
-      await leader.playAll();
-      expect(leader.hosting!.room!.id, first);
-      leader.pauseAll();
-      leader.setBpm(140);
-      await leader.playAll();
-      expect(leader.hosting!.room!.id, isNot(first));
-      expect(leader.hosting!.cue!.take, 1);
-    });
-
-    test('마이크를 허용하지 않으면 켜지지 않는다', () async {
-      await leader.setRecording(false);
-      leaderMic.allowed = false;
-      expect(await leader.setRecording(true), isNotNull);
-      expect(leader.hosting!.recording, isFalse);
-      expect(leader.rec.armed, isFalse);
-    });
-
-    test('합주가 끝나면 녹음 스위치도 꺼진다', () async {
-      await leader.setRecording(true);
-      await member.setMyRecording(true);
-      leader.endSession();
-      expect(leader.rec.armed, isFalse);
-      expect(member.rec.armed, isFalse);
+    test('밴드 합주방은 내 녹음 목록에 나오지 않는다', () async {
+      await leader.createRoom(RoomSettings());
+      final personal = await FakeBackend(hub, 'L').createRoom(
+          const RecRoom.draft(title: '혼자', bpm: 100, beats: 4));
+      final mine = await FakeBackend(hub, 'L').rooms();
+      expect(mine.map((r) => r.id), [personal.id]);
     });
   });
 

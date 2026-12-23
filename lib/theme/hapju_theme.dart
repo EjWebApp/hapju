@@ -30,6 +30,9 @@ class HapjuColors {
   static const ok = Color(0xFF3DDC84);
   static const waiting = Color(0xFFFFC24B);
 
+  /// 지우기처럼 되돌릴 수 없는 동작
+  static const danger = Color(0xFFFF5A5F);
+
   /// 포인트 색 위에 올리는 글자색
   static const onAccent = Color(0xFF050505);
 

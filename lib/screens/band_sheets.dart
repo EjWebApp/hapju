@@ -89,18 +89,23 @@ class _BandFormState extends State<_BandForm> {
                   ? TextCapitalization.characters
                   : TextCapitalization.none,
               style: krStyle(16),
+              // 만들 때는 이 칸뿐이라 키보드의 완료로 바로 만든다.
+              onSubmitted: join ? null : (_) => _submit(),
               decoration: InputDecoration(
                 labelText: join ? '초대 코드 8자리' : '밴드 이름',
                 errorText: _error,
               ),
             ),
-            TextField(
-              controller: _part,
-              maxLength: 20,
-              style: krStyle(16),
-              onSubmitted: (_) => _submit(),
-              decoration: const InputDecoration(labelText: '내 파트 (예: 베이스)'),
-            ),
+            // 밴드를 만들 때는 파트를 묻지 않는다. 들어갈 때만 적는다.
+            if (join)
+              TextField(
+                controller: _part,
+                maxLength: 20,
+                style: krStyle(16),
+                onSubmitted: (_) => _submit(),
+                decoration:
+                    const InputDecoration(labelText: '내 파트 (예: 베이스)'),
+              ),
             const SizedBox(height: 12),
             PillButton(
               label: _busy ? '잠시만요' : (join ? '들어가기' : '만들기'),

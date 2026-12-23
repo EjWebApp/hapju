@@ -7,18 +7,20 @@ import '../theme/hapju_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/pulse_rings.dart';
 import 'band_sheets.dart';
-import 'recordings_screen.dart';
 
 /// C1 홈
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
+
+  /// 개인 연습을 홈에 보일지. 지금은 합주에 집중하려고 숨겨 둔다.
+  /// 화면과 코드는 그대로 있어서 true 로 바꾸면 다시 나온다.
+  static const showSolo = false;
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final auth = AuthScope.of(context);
     final account = auth.account;
-    final ongoing = s.ongoing;
     final solo = s.solo;
     final streak = s.streakDays;
     return Scaffold(
@@ -69,19 +71,7 @@ class HomeScreen extends StatelessWidget {
                   child: s.band == null ? _NoBand(s) : _Online(s),
                 ),
               ),
-              if (ongoing != null)
-                SettingRow(
-                  label: '${ongoing.leaderName} 님의 합주가 열려 있어요',
-                  sub: ongoing.settings.title,
-                  trailing: OutlinePill(
-                    label: '참여',
-                    onPressed: () {
-                      s.joinSession(ongoing);
-                      Navigator.pushNamed(context, Routes.memberPlay);
-                    },
-                  ),
-                ),
-              if (solo != null)
+              if (showSolo && solo != null)
                 SettingRow(
                   height: 64,
                   label: solo.title,
@@ -96,19 +86,13 @@ class HomeScreen extends StatelessWidget {
                             letterSpacing: 0)),
                   ),
                 ),
-              SettingRow(
-                label: '녹음',
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                        builder: (_) => const RecordingsScreen())),
-                trailing: const Icon(Icons.chevron_right,
-                    color: HapjuColors.textMuted, size: 20),
-              ),
               const SizedBox(height: 24),
               _ModeButton(
-                label: '합주',
-                trailing: Text('멤버 부르기',
+                label: '합주 시작',
+                trailing: Text(
+                    s.band == null || !s.roomsLoaded
+                        ? '합주방'
+                        : '방 ${s.rooms.length}개',
                     style: krStyle(14,
                         weight: FontWeight.w600, color: HapjuColors.onAccent)),
                 filled: HapjuColors.ensemble,
@@ -117,35 +101,36 @@ class HomeScreen extends StatelessWidget {
                     showNotice(context, '먼저 밴드를 만들거나 들어가 주세요');
                     return;
                   }
-                  s.prepareInvites();
-                  Navigator.pushNamed(context, Routes.setup);
+                  Navigator.pushNamed(context, Routes.rooms);
                 },
               ),
-              const SizedBox(height: 10),
-              _ModeButton(
-                label: '개인 연습',
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < 3; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: StatusDot(
-                          i < streak
-                              ? HapjuColors.soloStreak
-                              : const Color(0xFF5A5A5A),
-                          hollow: i >= streak,
+              if (showSolo) ...[
+                const SizedBox(height: 10),
+                _ModeButton(
+                  label: '개인 연습',
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: StatusDot(
+                            i < streak
+                                ? HapjuColors.soloStreak
+                                : const Color(0xFF5A5A5A),
+                            hollow: i >= streak,
+                          ),
                         ),
-                      ),
-                    const SizedBox(width: 8),
-                    Text(streak == 0 ? '오늘 시작' : '$streak일 연속',
-                        style: krStyle(14,
-                            weight: FontWeight.w500,
-                            color: HapjuColors.textSub)),
-                  ],
+                      const SizedBox(width: 8),
+                      Text(streak == 0 ? '오늘 시작' : '$streak일 연속',
+                          style: krStyle(14,
+                              weight: FontWeight.w500,
+                              color: HapjuColors.textSub)),
+                    ],
+                  ),
+                  onTap: () => Navigator.pushNamed(context, Routes.solo),
                 ),
-                onTap: () => Navigator.pushNamed(context, Routes.solo),
-              ),
+              ],
             ],
           ),
         ),
@@ -238,9 +223,7 @@ class _NoBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (s.loading) return const CircularProgressIndicator(strokeWidth: 2);
-    final problem = s.setupNeeded
-        ? '서버에 밴드 기능이 아직 설정되지 않았어요.\n개인 연습은 지금 쓸 수 있어요.'
-        : s.loadError;
+    final problem = s.setupNeeded ? '서버에 밴드 기능이 아직 설정되지 않았어요.' : s.loadError;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

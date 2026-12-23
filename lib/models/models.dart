@@ -1,23 +1,6 @@
 // Hapju 데이터 모델.
 
-import 'recording.dart';
-
-enum InviteStatus {
-  /// 아직 초대하지 않음
-  none,
-
-  /// 초대장을 받고 응답 대기 중
-  pending,
-
-  /// 합주에 들어옴
-  accepted,
-
-  /// 거절
-  declined,
-
-  /// 시간 안에 답이 없음
-  expired,
-}
+import 'dart:math';
 
 enum ClickSound { woodblock, beep, hihat }
 
@@ -83,21 +66,19 @@ class BandMember {
   final String part;
 }
 
-/// 화면에 보여 줄 멤버: 밴드 멤버 + 지금 상태
+/// 화면에 보여 줄 멤버: 밴드 멤버 + 지금 접속했는지
 class Member {
   const Member({
     required this.id,
     required this.name,
     required this.part,
     required this.online,
-    this.status = InviteStatus.none,
   });
 
   final String id;
   final String name;
   final String part;
   final bool online;
-  final InviteStatus status;
 
   String get initial => initialOf(name);
 }
@@ -157,195 +138,129 @@ class Song {
 
 num? _num(Object? v) => v is num ? v : (v is String ? num.tryParse(v) : null);
 
-/// 리더가 합주 설정 화면에서 정하는 값
-class SessionSettings {
-  SessionSettings({
+/// 리더가 합주방에 정해 두는 값. 방(band_rooms.settings)에 저장된다.
+///
+/// 곡의 시간은 영상의 초로 센다 (메트로놈 방은 카운트가 끝난 순간이 0초).
+/// 녹음 트랙도 같은 시간으로 저장되므로, 유튜브 방은 첫 박 위치나 템포를 바꿔도
+/// 이미 쌓인 녹음이 어긋나지 않는다.
+class RoomSettings {
+  RoomSettings({
+    this.name = '',
     this.song,
     this.bpm = 100,
     this.timeSignature = const TimeSignature(4, 4),
     this.countIn = 4,
-    this.startSec = 0,
+    this.firstBeatMs = 0,
+    this.leadBeats = 0,
     this.loop = false,
-    this.loopStartSec = 0,
-    this.loopEndSec = 0,
+    this.loopFromBar = 1,
+    this.loopToBar = 8,
     this.click = ClickSound.woodblock,
-    this.allowMemberPause = true,
-    this.allowTempoRequest = false,
   });
 
-  factory SessionSettings.fromJson(Map<String, dynamic> j) => SessionSettings(
+  factory RoomSettings.fromJson(Map<String, dynamic> j) => RoomSettings(
+        name: (j['name'] as String? ?? '').trim(),
         song: Song.fromJson(j['song']),
         bpm: (_num(j['bpm'])?.round() ?? 100).clamp(30, 300),
         timeSignature: TimeSignature(
             (_num(j['beats'])?.round() ?? 4).clamp(1, 16),
             _num(j['unit'])?.round() ?? 4),
         countIn: (_num(j['countIn'])?.round() ?? 4).clamp(0, 16),
-        startSec: _num(j['startSec'])?.round() ?? 0,
+        firstBeatMs: max(0, _num(j['firstBeatMs'])?.round() ?? 0),
+        leadBeats: (_num(j['leadBeats'])?.round() ?? 0).clamp(0, 16),
         loop: j['loop'] == true,
-        loopStartSec: _num(j['loopStartSec'])?.round() ?? 0,
-        loopEndSec: _num(j['loopEndSec'])?.round() ?? 0,
+        loopFromBar: max(1, _num(j['loopFromBar'])?.round() ?? 1),
+        loopToBar: max(1, _num(j['loopToBar'])?.round() ?? 8),
         click: ClickSound.values.firstWhere((c) => c.name == j['click'],
             orElse: () => ClickSound.woodblock),
-        allowMemberPause: j['allowMemberPause'] == true,
-        allowTempoRequest: j['allowTempoRequest'] == true,
       );
 
-  /// null 이면 영상 없이 메트로놈으로 합주
+  /// 방 이름. 비어 있으면 곡 제목을 쓴다.
+  String name;
+
+  /// null 이면 영상 없이 메트로놈 방
   Song? song;
   int bpm;
   TimeSignature timeSignature;
   int countIn;
-  int startSec;
+
+  /// 곡의 1마디 1박이 영상의 몇 ms 지점인지 (유튜브 방만)
+  int firstBeatMs;
+
+  /// 카운트가 끝나기 몇 박 전부터 영상을 틀지 (못갖춘마디처럼 먼저 들어가는 곡)
+  int leadBeats;
+
+  /// 구간: 몇 마디부터 몇 마디까지 (1마디부터 센다)
   bool loop;
-  int loopStartSec;
-  int loopEndSec;
+  int loopFromBar;
+  int loopToBar;
   ClickSound click;
-  bool allowMemberPause;
-  bool allowTempoRequest;
 
-  String get title => song?.title ?? '메트로놈';
+  String get title =>
+      name.isNotEmpty ? name : song?.title ?? '메트로놈 $bpm BPM';
 
-  bool get loopReady => song != null && loop && loopEndSec > loopStartSec;
+  double get beatSec => 60 / bpm;
+  double get barSec => beatSec * timeSignature.beats;
 
-  /// 처음 재생할 위치(초)
-  int get playFromSec => loopReady ? loopStartSec : startSec;
+  /// 실제로 미리 틀 박 수. 카운트보다 길 수는 없다.
+  int get lead => song == null ? 0 : leadBeats.clamp(0, countIn);
 
-  /// 구간 길이를 마디 수로 (반올림)
-  int get loopBars {
-    final barSec = 60 / bpm * timeSignature.beats;
-    return ((loopEndSec - loopStartSec) / barSec).round();
+  double get firstBeatSec => song == null ? 0 : firstBeatMs / 1000;
+
+  bool get loopReady => loop && loopToBar >= loopFromBar;
+
+  /// 카운트가 끝나는 순간의 곡 위치(초)
+  double get entrySec =>
+      firstBeatSec + (loopReady ? (loopFromBar - 1) * barSec : 0);
+
+  /// 곡을 틀기 시작하는 위치(초). 미리 틀기만큼 앞이고, 0초보다 앞일 수는 없다.
+  double get playFromSec => max(0, entrySec - lead * beatSec);
+
+  /// 곡을 트는 순간이 카운트 끝보다 몇 초 앞인지 (0 이하)
+  double get songOffsetSec => playFromSec - entrySec;
+
+  /// 구간 끝의 곡 위치(초). 구간이 없으면 null.
+  double? get loopEndSec =>
+      loopReady ? firstBeatSec + loopToBar * barSec : null;
+
+  /// [old] 에서 이 값으로 바꾸면 이미 쌓인 녹음과 어긋나는지.
+  /// 곡이 바뀌거나, 메트로놈 방에서 템포·박자가 바뀔 때다.
+  bool breaksTracksOf(RoomSettings old) =>
+      song?.videoId != old.song?.videoId ||
+      (song == null &&
+          (bpm != old.bpm || timeSignature != old.timeSignature));
+
+  /// 곡을 바꾸고, 내 노래에 저장해 둔 값이 있으면 가져온다.
+  void applySong(Song? next) {
+    song = next;
+    if (next == null) return;
+    if (next.bpm != null) bpm = next.bpm!.clamp(30, 300);
+    final beats = next.beats;
+    if (beats != null && beats != timeSignature.beats) {
+      timeSignature =
+          TimeSignature.common.where((t) => t.beats == beats).firstOrNull ??
+              TimeSignature(beats.clamp(1, 16), 4);
+    }
+    firstBeatMs = next.startSec * 1000;
+    leadBeats = 0;
+    loop = false;
   }
 
+  RoomSettings copy() => RoomSettings.fromJson(toJson());
+
   Map<String, dynamic> toJson() => {
+        'name': name,
         'song': song?.toJson(),
         'bpm': bpm,
         'beats': timeSignature.beats,
         'unit': timeSignature.unit,
         'countIn': countIn,
-        'startSec': startSec,
+        'firstBeatMs': firstBeatMs,
+        'leadBeats': leadBeats,
         'loop': loop,
-        'loopStartSec': loopStartSec,
-        'loopEndSec': loopEndSec,
+        'loopFromBar': loopFromBar,
+        'loopToBar': loopToBar,
         'click': click.name,
-        'allowMemberPause': allowMemberPause,
-        'allowTempoRequest': allowTempoRequest,
-      };
-}
-
-/// 모두가 같은 순간에 시작하기 위한 재생 명령
-class PlayCue {
-  const PlayCue({
-    required this.id,
-    required this.startAtMs,
-    required this.posSec,
-    required this.countIn,
-    this.take = 0,
-  });
-
-  static PlayCue? fromJson(Object? j) {
-    if (j is! Map) return null;
-    final id = _num(j['id']), at = _num(j['startAtMs']);
-    if (id == null || at == null) return null;
-    return PlayCue(
-      id: id.toInt(),
-      startAtMs: at.toDouble(),
-      posSec: _num(j['posSec'])?.toDouble() ?? 0,
-      countIn: _num(j['countIn'])?.round() ?? 0,
-      take: _num(j['take'])?.toInt() ?? 0,
-    );
-  }
-
-  final int id;
-
-  /// 카운트 첫 박의 서버 시각 (ms)
-  final double startAtMs;
-
-  /// 카운트가 끝났을 때 영상 위치(초)
-  final double posSec;
-  final int countIn;
-
-  /// 몇 번째 녹음인지. 0 이면 녹음하지 않는 재생.
-  final int take;
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'startAtMs': startAtMs,
-        'posSec': posSec,
-        'countIn': countIn,
-        'take': take,
-      };
-}
-
-/// 리더가 밴드에 알리는 합주 상태. 바뀔 때마다 통째로 보내고 [rev] 가 큰 것을 쓴다.
-class HostSession {
-  const HostSession({
-    required this.sid,
-    required this.leaderId,
-    required this.leaderName,
-    required this.settings,
-    required this.rev,
-    this.live = false,
-    this.cue,
-    this.posSec = 0,
-    this.room,
-    this.recording = false,
-  });
-
-  static HostSession? fromJson(Object? json) {
-    if (json is! Map) return null;
-    final j = Map<String, dynamic>.from(json);
-    if (j['sid'] is! String ||
-        j['leaderId'] is! String ||
-        j['settings'] is! Map) {
-      return null;
-    }
-    return HostSession(
-      sid: j['sid'] as String,
-      leaderId: j['leaderId'] as String,
-      leaderName: j['leaderName'] as String? ?? '리더',
-      settings: SessionSettings.fromJson(
-          Map<String, dynamic>.from(j['settings'] as Map)),
-      rev: _num(j['rev'])?.toInt() ?? 0,
-      live: j['live'] == true,
-      cue: PlayCue.fromJson(j['cue']),
-      posSec: _num(j['posSec'])?.toDouble() ?? 0,
-      room: RecRoom.fromJson(j['room']),
-      recording: j['recording'] == true,
-    );
-  }
-
-  final String sid;
-  final String leaderId;
-  final String leaderName;
-  final SessionSettings settings;
-  final int rev;
-
-  /// 리더가 [합주 시작]을 눌렀는지
-  final bool live;
-
-  /// 재생 중이면 시작 명령, 멈춰 있으면 null
-  final PlayCue? cue;
-
-  /// 멈춘 영상 위치(초)
-  final double posSec;
-
-  /// 이 합주의 녹음이 모이는 방. 리더가 녹음을 켜면 생긴다.
-  final RecRoom? room;
-
-  /// 다음 재생부터 녹음하는지
-  final bool recording;
-
-  Map<String, dynamic> toJson() => {
-        'sid': sid,
-        'leaderId': leaderId,
-        'leaderName': leaderName,
-        'settings': settings.toJson(),
-        'rev': rev,
-        'live': live,
-        'cue': cue?.toJson(),
-        'posSec': posSec,
-        'room': room?.toJson(),
-        'recording': recording,
       };
 }
 
@@ -384,4 +299,21 @@ int? parseSec(String input) {
     return m * 60 + s;
   }
   return int.tryParse(t);
+}
+
+/// ms 를 "1:23.450" 으로
+String formatMs(int ms) {
+  final m = ms ~/ 60000, s = (ms % 60000) ~/ 1000, r = ms % 1000;
+  return '$m:${s.toString().padLeft(2, '0')}.${r.toString().padLeft(3, '0')}';
+}
+
+/// 입력한 "1:23.45", "1:23", "83.5" 를 ms 로 바꾼다. 형식이 틀리면 null.
+int? parseMs(String input) {
+  final t = input.trim();
+  final m = RegExp(r'^(?:(\d+):)?(\d+)(?:\.(\d{1,3}))?$').firstMatch(t);
+  if (m == null) return null;
+  final min = int.parse(m.group(1) ?? '0'), sec = int.parse(m.group(2)!);
+  if (m.group(1) != null && sec >= 60) return null;
+  final frac = (m.group(3) ?? '').padRight(3, '0');
+  return (min * 60 + sec) * 1000 + int.parse(frac);
 }

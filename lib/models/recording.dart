@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'models.dart';
+
 /// 녹음을 모아 두는 방. 기존 웹의 합주방(sessions)과 같은 것이라
 /// 웹에서 방 코드로 들어가도 같은 트랙을 들을 수 있다.
 class RecRoom {
@@ -46,7 +48,9 @@ class RecRoom {
       beats: ((json['beats'] as num?)?.round() ?? 4).clamp(1, 16),
       startSec: (json['start_sec'] as num?)?.toDouble() ?? 0,
       createdAt: DateTime.tryParse('${json['created_at']}')?.toLocal(),
-      trackCount: tracks is List ? tracks.length : 0,
+      trackCount: tracks is List
+          ? tracks.length
+          : (json['track_count'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -82,6 +86,39 @@ class RecRoom {
       };
 }
 
+/// 밴드의 합주방: 녹음이 모이는 방([RecRoom]) + 리더가 정한 설정.
+/// 리더가 지울 때까지 남고, 녹음도 지우기 전까지 계속 쌓인다.
+class BandRoom {
+  const BandRoom({
+    required this.room,
+    required this.bandId,
+    required this.settings,
+    this.updatedAt,
+  });
+
+  /// list_band_rooms 한 줄
+  static BandRoom? fromJson(Object? json, String bandId) {
+    final room = RecRoom.fromJson(json);
+    if (room == null || json is! Map) return null;
+    final st = json['settings'];
+    return BandRoom(
+      room: room,
+      bandId: bandId,
+      settings: RoomSettings.fromJson(
+          st is Map ? Map<String, dynamic>.from(st) : const {}),
+      updatedAt: DateTime.tryParse('${json['updated_at']}')?.toLocal(),
+    );
+  }
+
+  final RecRoom room;
+  final String bandId;
+  final RoomSettings settings;
+  final DateTime? updatedAt;
+
+  String get id => room.id;
+  String get title => settings.title;
+}
+
 /// 한 사람이 한 번 녹음한 트랙 (웹의 tracks 한 줄)
 class Track {
   Track({
@@ -98,6 +135,7 @@ class Track {
     this.gain = 1,
     this.muted = false,
     this.offsetMs = 0,
+    this.reverb = false,
   });
 
   factory Track.fromJson(Map<String, dynamic> j) => Track(
@@ -133,6 +171,9 @@ class Track {
   double gain;
   bool muted;
   double offsetMs;
+
+  /// 리버브를 켰는지 (앱 전용 track_fx 에 저장, 웹에서는 효과 없이 들린다)
+  bool reverb;
 
   /// 싱크 보정까지 더한 시작 위치(초)
   double get start => songStart + offsetMs / 1000;

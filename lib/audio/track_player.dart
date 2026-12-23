@@ -8,15 +8,29 @@ import 'beat_engine.dart';
 import 'wav.dart';
 
 /// 재생할 트랙 하나. [start] 는 첫 샘플이 곡의 몇 초 지점인지.
-typedef PlayPart = ({String id, Uint8List wav, double start, double gain});
+typedef PlayPart = ({
+  String id,
+  Uint8List wav,
+  double start,
+  double gain,
+  bool reverb,
+});
+
+typedef _Ready = ({
+  String id,
+  AudioSource source,
+  double start,
+  double gain,
+  bool reverb,
+});
 
 /// 녹음 트랙들을 오디오 시계에 예약해 샘플 단위로 맞춰 함께 튼다.
 class TrackPlayer {
   static final _soloud = SoLoud.instance;
   static int _serial = 0;
 
-  var _ready = <({String id, AudioSource source, double start, double gain})>[];
-  var _playing = <String, SoundHandle>{};
+  var _ready = <_Ready>[];
+  var _playing = <String, ({AudioSource source, SoundHandle handle})>{};
   var _sources = <AudioSource>[];
   double _from = 0;
   double _at = 0;
@@ -35,8 +49,7 @@ class TrackPlayer {
   Future<bool> prepare(List<PlayPart> parts, double from) async {
     final run = ++_run;
     if (!await BeatEngine.prepare() || run != _run) return false;
-    final ready =
-        <({String id, AudioSource source, double start, double gain})>[];
+    final ready = <_Ready>[];
     var end = from;
     for (final p in parts) {
       try {
@@ -48,7 +61,19 @@ class TrackPlayer {
           start = from;
         }
         final source = await _soloud.loadMem('track-${_serial++}.wav', wav);
-        ready.add((id: p.id, source: source, start: start, gain: p.gain));
+        // 리버브는 트랙마다 늘 켜 두고 세기(wet)로 켜고 끈다. 재생 중에도 바로 바뀐다.
+        try {
+          source.filters.freeverbFilter.activate();
+        } catch (e) {
+          debugPrint('리버브를 준비하지 못했습니다: $e');
+        }
+        ready.add((
+          id: p.id,
+          source: source,
+          start: start,
+          gain: p.gain,
+          reverb: p.reverb,
+        ));
         end = max(end, start + (wav.length - 44) / 2 / _rateOf(wav));
       } catch (e) {
         debugPrint('트랙을 준비하지 못했습니다: $e');
@@ -70,17 +95,20 @@ class TrackPlayer {
 
   /// 준비한 위치가 오디오 시각 [at] 에 들리도록 예약한다. 듣던 것은 멈춘다.
   void play(double at) {
-    final oldHandles = _playing.values.toList(), oldSources = _sources;
+    final oldHandles = [for (final p in _playing.values) p.handle],
+        oldSources = _sources;
     _playing = {};
     _sources = [for (final r in _ready) r.source];
     _at = at;
     for (final r in _ready) {
       try {
-        _playing[r.id] = _soloud.playScheduled(
+        final h = _soloud.playScheduled(
           r.source,
           Duration(microseconds: ((at + r.start - _from) * 1e6).round()),
           volume: r.gain,
         );
+        _playing[r.id] = (source: r.source, handle: h);
+        _setWet(r.source, h, r.reverb);
       } catch (e) {
         debugPrint('트랙을 틀지 못했습니다: $e');
       }
@@ -93,17 +121,39 @@ class TrackPlayer {
   }
 
   void setGain(String id, double gain) {
-    final h = _playing[id];
-    if (h == null) return;
+    final p = _playing[id];
+    if (p == null) return;
     try {
-      _soloud.setVolume(h, gain);
+      _soloud.setVolume(p.handle, gain);
     } catch (_) {}
+  }
+
+  /// 재생 중인 트랙의 리버브를 켜고 끈다.
+  void setReverb(String id, bool on) {
+    final p = _playing[id];
+    if (p != null) _setWet(p.source, p.handle, on, fade: true);
+  }
+
+  static void _setWet(AudioSource source, SoundHandle h, bool on,
+      {bool fade = false}) {
+    try {
+      final wet = source.filters.freeverbFilter.wet(soundHandle: h);
+      final to = on ? reverbWet : 0.0;
+      if (fade) {
+        wet.fadeFilterParameter(
+            to: to, time: const Duration(milliseconds: 40));
+      } else {
+        wet.value = to;
+      }
+    } catch (e) {
+      debugPrint('리버브를 바꾸지 못했습니다: $e');
+    }
   }
 
   void stop() {
     _run++;
-    for (final h in _playing.values) {
-      _stopHandle(h);
+    for (final p in _playing.values) {
+      _stopHandle(p.handle);
     }
     _dispose([..._sources, for (final r in _ready) r.source]);
     _playing = {};
